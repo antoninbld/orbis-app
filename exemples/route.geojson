@@ -1,0 +1,1 @@
+{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"label":"Exemple technique fictif · liaison portuaire","type":"route","id":"FR","schema":true,"date":"Démonstration","source":"Données fictives"},"geometry":{"type":"LineString","coordinates":[[-4.48,48.39],[-5.7,46.8],[-1.16,46.15]]}}]}

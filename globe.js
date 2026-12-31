@@ -1,0 +1,399 @@
+import {
+  WebGLRenderer,
+  OrthographicCamera,
+  PlaneGeometry,
+  Mesh,
+  Scene,
+  ShaderMaterial,
+  TextureLoader,
+  DataTexture,
+  NearestFilter,
+  RepeatWrapping,
+} from "three";
+import earth from "./assets/earth.jpg";
+import mask from "./assets/mask.png";
+import atlas from "./assets/atlas.json";
+export const { countries, cities } = atlas;
+const rad = Math.PI / 180,
+  { cos, sin, asin, atan2, sqrt, min, max } = Math;
+const shader = `
+uniform sampler2D earth,mask,palette;
+uniform vec2 size,center,angle;
+uniform float radius;
+float land(vec2 uv){return texture2D(mask,uv).r;}
+void main(){
+ vec2 p=(gl_FragCoord.xy-center)/radius;
+ float d=length(p);
+ if(d>1.0){float k=(d-1.)*min(1.7,radius/350.);
+ gl_FragColor=vec4(.31,.66,1.,.52*exp(-k*125.)+.115*exp(-k*14.));return;}
+ float z=sqrt(1.-d*d);
+ float c=cos(angle.y),s=sin(angle.y);
+ vec2 uv=vec2((atan(p.x,z*c-p.y*s)+angle.x)/6.2831853+.5,asin(clamp(p.y*c+z*s,-1.,1.))/3.14159265+.5);
+ vec3 col=texture2D(earth,uv).rgb;
+ float id=land(uv);
+ vec4 tint=texture2D(palette,vec2((id*255.+.5)/256.,.5));
+ col=mix(col,tint.rgb,tint.a*.77);
+ vec2 a=vec2(.000205,0.)*clamp(480./radius,.56,1.8);
+ if(land(uv+a)!=id||land(uv+a.yx*2.)!=id)col=mix(col,tint.a>.0?tint.rgb:vec3(.94,.88,.72),tint.a>.0?.91:.61);
+ float light=dot(vec3(p,z),normalize(vec3(-.44,.48,.87)));
+ col*=.37+.65*smoothstep(-.4,.85,light);
+ col+=vec3(.28,.62,.94)*pow(1.-z,3.8)*(.65+.4*light);
+ gl_FragColor=vec4(col,1.);
+}`;
+export function globe(el, canvas, tip, select) {
+  const renderer = new WebGLRenderer({
+      canvas: el,
+      alpha: true,
+      premultipliedAlpha: false,
+    }),
+    ctx = canvas.getContext("2d");
+  const scene = new Scene(),
+    camera = new OrthographicCamera(-1, 1, 1, -1, 0, 2);
+  const bytes = new Uint8Array(1024),
+    palette = new DataTexture(bytes, 256, 1);
+  let frame = 0,
+    dead = false,
+    ids,
+    props = {},
+    w,
+    h,
+    dpr,
+    drag,
+    vx = 0,
+    vy = 0,
+    hover,
+    anim;
+  const home = { x: -43, y: 24, k: 1, f: 0.5 };
+  const view = { ...home };
+  const draw = () => {
+    if (!dead && !frame) frame = requestAnimationFrame(render);
+  };
+  const loader = new TextureLoader(),
+    tex = loader.load(earth, draw),
+    map = loader.load(mask, (t) => {
+      const a = document.createElement("canvas"),
+        im = t.image;
+      a.width = im.width;
+      a.height = im.height;
+      const c = a.getContext("2d");
+      c.drawImage(im, 0, 0);
+      ids = c.getImageData(0, 0, a.width, a.height).data;
+      draw();
+    });
+  tex.wrapS = map.wrapS = RepeatWrapping;
+  map.minFilter = map.magFilter = NearestFilter;
+  map.generateMipmaps = false;
+  const u = {
+    earth: { value: tex },
+    mask: { value: map },
+    palette: { value: palette },
+    size: { value: [1, 1] },
+    angle: { value: [0, 0] },
+    radius: { value: 1 },
+    center: { value: [0, 0] },
+  };
+  const m = new ShaderMaterial({
+    uniforms: u,
+    vertexShader: "void main(){gl_Position=vec4(position.xy,0.,1.);}",
+    fragmentShader: shader,
+  });
+  const mesh = new Mesh(new PlaneGeometry(2, 2), m);
+  scene.add(mesh);
+  function resize() {
+    w = innerWidth;
+    h = innerHeight;
+    dpr = min(devicePixelRatio, 1.6);
+    renderer.setSize(w * dpr, h * dpr, false);
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.scale(dpr, dpr);
+    draw();
+  }
+  function radius() {
+    return min(h * 0.393, w * 0.38) * view.k;
+  }
+  function project(x, y) {
+    const a = (x - view.x) * rad,
+      b = y * rad,
+      c = view.y * rad,
+      r = radius(),
+      q = cos(a) * cos(b);
+    return [
+      w * view.f + r * sin(a) * cos(b),
+      h * 0.5 - r * (sin(b) * cos(c) - q * sin(c)),
+      q * cos(c) + sin(b) * sin(c),
+    ];
+  }
+  function pick(e) {
+    if (!ids) return;
+    const x = (e.clientX - w * view.f) / radius(),
+      y = (h * 0.5 - e.clientY) / radius(),
+      c = view.y * rad;
+    if (x * x + y * y >= 1) return;
+    const z = sqrt(1 - x * x - y * y),
+      lon = view.x + atan2(x, z * cos(c) - y * sin(c)) / rad,
+      lat = asin(y * cos(c) + z * sin(c)) / rad;
+    const i =
+      ids[
+        4 *
+          (Math.floor((((((lon + 180) % 360) + 360) % 360) / 360) * 6144) +
+            6144 * Math.floor(((90 - lat) / 180) * 3072))
+      ];
+    return countries.find((a) => a.i === i);
+  }
+  function render(now) {
+    frame = 0;
+    if (anim) {
+      const t = min(1, (now - anim.t) / 650);
+      for (const key in home)
+        view[key] =
+          anim.a[key] + (anim.b[key] - anim.a[key]) * t * t * (3 - 2 * t);
+      if (t < 1) draw();
+      else anim = null;
+    } else if (!drag && Math.abs(vx) + Math.abs(vy) > 0.006) {
+      vx *= 0.91;
+      vy *= 0.91;
+      view.x += vx;
+      view.y = max(-89, min(89, view.y + vy));
+      draw();
+    }
+    const r = radius();
+    bytes.fill(0);
+    for (const a of countries) {
+      const n = props.counts?.[a.id] || 0,
+        idx = props.selected?.indexOf(a.id) ?? -1;
+      const alpha = n >= 10 ? 160 : n >= 5 ? 135 : n >= 2 ? 107 : n ? 76 : 0;
+      bytes.set(
+        hover === a
+          ? [255, 231, 173, 153]
+          : idx >= 0
+            ? props.camps?.[a.id] === 2
+              ? [110, 196, 241, 140]
+              : [255, 157, 48, 175]
+            : [253, 159, 57, props.progress ? alpha : 0],
+        4 * a.i,
+      );
+    }
+    palette.needsUpdate = true;
+    u.radius.value = r * dpr;
+    u.angle.value = [view.x * rad, view.y * rad];
+    u.center.value = [w * view.f * dpr, h * 0.5 * dpr];
+    renderer.render(scene, camera);
+    ctx.clearRect(0, 0, w, h);
+    const labels = [];
+    function label(a, type) {
+      let [x, y, z] = project(a.x, a.y);
+      if (z < 0.32 || x < 15 || x > w - 15 || y < 85 || y > h - 65) return;
+      const l =
+        type === 1
+          ? (
+              { CD: "R.D. Congo", CN: "Chine", GB: "Royaume-Uni" }[a.id] || a.n
+            ).toUpperCase()
+          : a.n;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font =
+        type === 1
+          ? "600 11px Inter Variable, sans-serif"
+          : type === 2
+            ? "italic 16px Georgia"
+            : "12px sans-serif";
+      ctx.letterSpacing = type === 1 ? "1.65px" : type === 2 ? "2px" : "0px";
+      const b = ctx.measureText(l).width / 2 + 9;
+      if (
+        Math.hypot(Math.abs(x - w * view.f) + b, y - h * 0.5) >
+        radius() * 0.994
+      )
+        return;
+      if (
+        labels.some(
+          ([xx, yy, bb]) => Math.abs(x - xx) < b + bb && Math.abs(y - yy) < 26,
+        )
+      )
+        return;
+      labels.push([x, y, b]);
+      ctx.shadowColor = "#080e13";
+      ctx.shadowBlur = 4;
+      ctx.fillStyle = type === 2 ? "#ffffffab" : "#fffdf4";
+      if (!type) {
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+        y += 13;
+      }
+      ctx.fillText(l, x, y);
+      if (type === 1) ctx.fillText(l, x, y);
+      ctx.shadowBlur = 0;
+    }
+    for (const f of props.layers || []) {
+      const point = f.geometry.type === "Point",
+        coords = point ? [f.geometry.coordinates] : f.geometry.coordinates;
+      let prev;
+      ctx.strokeStyle = ctx.fillStyle =
+        f.properties.type === "route" ? "#65f2ee" : "#ffce7b";
+      ctx.lineWidth = 2;
+      ctx.setLineDash(f.properties.schema ? [5, 4] : []);
+      for (const p of coords) {
+        const [x, y, z] = project(...p);
+        if (z <= 0) {
+          prev = null;
+          continue;
+        }
+        if (point) {
+          ctx.beginPath();
+          ctx.arc(x, y, 6, 0, 7);
+          ctx.fill();
+          ctx.strokeStyle = "#422810";
+          ctx.stroke();
+          label({ n: f.properties.label, x: p[0], y: p[1] }, 2);
+        }
+        if (prev) {
+          ctx.beginPath();
+          ctx.moveTo(...prev);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+          if (f.properties.type === "mouvement") {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(atan2(y - prev[1], x - prev[0]));
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(-12, 5);
+            ctx.lineTo(-12, -5);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+        prev = [x, y];
+      }
+    }
+    ctx.setLineDash([]);
+    for (const a of countries) if (props.selected?.includes(a.id)) label(a, 1);
+    if (view.k < 1.6) label({ x: -36, y: 19, n: "Océan Atlantique" }, 2);
+    for (const a of countries)
+      if (
+        view.k < 1.35
+          ? [
+              "US",
+              "BR",
+              "MX",
+              "CA",
+              "AR",
+              "ES",
+              "FR",
+              "DZ",
+              "NG",
+              "ZA",
+              "EG",
+              "AU",
+              "CN",
+              "IN",
+              "RU",
+              "JP",
+              "PE",
+              "SD",
+              "CD",
+              "MA",
+              "GB",
+              "CO",
+            ].includes(a.id)
+          : a.p > 32000000 / view.k ** 3 || view.k > 5
+      )
+        label(a, 1);
+    if (view.k > 1.65)
+      for (const a of cities)
+        if (a.cap || a.p > 40000000 / view.k ** 3) label(a, 0);
+  }
+  function fly(b) {
+    clear();
+    anim = {
+      a: { ...view },
+      b: { ...view, ...b },
+      t:
+        performance.now() -
+        (matchMedia("(prefers-reduced-motion: reduce)").matches ? 700 : 0),
+    };
+    anim.b.x =
+      view.x + (((((anim.b.x - view.x + 180) % 360) + 360) % 360) - 180);
+    draw();
+  }
+  function clear() {
+    anim = null;
+    vx = vy = 0;
+    hover = null;
+    tip.hidden = true;
+    draw();
+  }
+  function zoom(n) {
+    clear();
+    view.k = max(0.65, min(32, view.k * n));
+  }
+  el.onwheel = (e) => {
+    e.preventDefault();
+    zoom(Math.exp(-e.deltaY * 0.0013));
+  };
+  el.onpointerdown = (e) => {
+    clear();
+    el.setPointerCapture(e.pointerId);
+    drag = { x: e.clientX, y: e.clientY, d: 0 };
+  };
+  el.onpointermove = (e) => {
+    if (drag) {
+      const dx = e.clientX - drag.x,
+        dy = e.clientY - drag.y;
+      drag.d += Math.abs(dx) + Math.abs(dy);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      vx = (-dx * 53) / radius();
+      vy = (dy * 53) / radius();
+      view.x += vx;
+      view.y = max(-89, min(89, view.y + vy));
+      draw();
+      return;
+    }
+    hover = pick(e);
+    tip.hidden = !hover;
+    el.style.cursor = hover ? "pointer" : "grab";
+    if (hover) {
+      tip.style.left = `${min(w - 225, e.clientX + 16)}px`;
+      tip.style.top = `${e.clientY + 15}px`;
+      tip.textContent = `${hover.n} · ${props.counts[hover.id] || 0} fiche(s)`;
+    }
+    draw();
+  };
+  el.onpointerup = (e) => {
+    const a = pick(e);
+    if (drag?.d < 5 && a) select(a);
+    drag = null;
+    draw();
+  };
+  el.onpointercancel = () => {
+    drag = null;
+    clear();
+  };
+  el.onpointerleave = () => {
+    hover = null;
+    tip.hidden = true;
+    draw();
+  };
+  resize();
+  window.addEventListener("resize", resize);
+  document.fonts.ready.then(draw);
+  return {
+    update(p) {
+      props = p;
+      draw();
+    },
+    fly,
+    zoom,
+    home: () => fly({ ...home, f: view.f }),
+    get: () => ({ ...view }),
+    dispose() {
+      dead = true;
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", resize);
+      for (const x of [map, tex, m, mesh.geometry, palette, renderer])
+        x.dispose();
+    },
+  };
+}

@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  valid,
+  overlaps,
+  extract,
+  pack,
+  unpack,
+  archive,
+  allowed,
+  questions,
+} from "./core.ts";
+import worker, { api } from "./worker.ts";
+import { readFileSync } from "node:fs";
+test("Frise, dates partielles, avant notre ère", () => {
+  for (const s of ["-44", "1848-02", "2000-02-29"]) assert.ok(valid(s));
+  for (const s of ["0", "1900-02-29", "1810-13"]) assert.ok(!valid(s));
+  const a = { start: "1846", end: "1848" };
+  for (let y of [1846, 1847, 1848]) assert.ok(overlaps(a, y, y));
+  assert.ok(!overlaps(a, 1850, 1850));
+});
+test("Import et export sans perte", () => {
+  let a = unpack(readFileSync("templates/Orbis-Modele.md", "utf8"), [
+    "MX",
+    "US",
+  ]);
+  a.extra = "éà";
+  assert.deepEqual(unpack(pack(a), ["MX", "US"]), a);
+  const f = {
+    "fiches/test.md": pack(a),
+    "medias/photo.png": "AQID",
+    "medias/scan.pdf": "BAUD",
+    "etat/favoris.json": "[]",
+  };
+  assert.deepEqual(extract(archive(f)), f);
+  assert.throws(() => extract(archive({ "../fiches/a.md": "texte" })));
+  assert.ok(!allowed("medias/../../etc.pdf"));
+  assert.equal(
+    questions("> [!question]- Pourquoi ?\n> Exemple")[0][1],
+    "Exemple",
+  );
+});
+test("Accès privé par défaut", async () => {
+  for (let p of ["/", "/api", "/medias/test.pdf"])
+    assert.equal(
+      (await worker.fetch(new Request("https://orbis.local" + p), {})).status,
+      403,
+    );
+});
+test("Révision obsolète, aucune écriture", async (t) => {
+  const mock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ object: { sha: "remote" } }),
+  );
+  const r = await api(
+    new Request("https://orbis.local/api", {
+      method: "POST",
+      body: JSON.stringify({
+        rev: "local",
+        changes: { "fiches/test.md": "édition" },
+      }),
+    }),
+    {},
+  );
+  assert.equal(r.status, 409);
+  assert.equal(mock.mock.callCount(), 1);
+});
+test("Identité signée mais non autorisée", async (t) => {
+  const { generateKeyPair, exportJWK, SignJWT } = await import("jose");
+  const { publicKey, privateKey } = await generateKeyPair("RS256");
+  const config = {
+    ISSUER: "https://test.invalid",
+    EMAIL: "owner@example.com",
+    REPO: "test",
+    TOKEN: "test",
+    AUD: "atlas",
+  };
+  const token = await new SignJWT({ email: "other@example.com" })
+    .setProtectedHeader({ alg: "RS256" })
+    .setIssuer(config.ISSUER)
+    .setAudience("atlas")
+    .setExpirationTime("1m")
+    .sign(privateKey);
+  const publicJwk = await exportJWK(publicKey);
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ keys: [publicJwk] }),
+  );
+  const req = new Request("https://orbis.local/api", {
+    headers: { "Cf-Access-Jwt-Assertion": token },
+  });
+  assert.equal((await worker.fetch(req, config)).status, 403);
+});

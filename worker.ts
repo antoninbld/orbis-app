@@ -1,0 +1,118 @@
+import { createRemoteJWKSet, jwtVerify } from "jose";
+import { allowed, binary } from "./core.ts";
+interface Env {
+  ISSUER: string;
+  AUD: string;
+  EMAIL: string;
+  REPO: string;
+  TOKEN: string;
+  ASSETS: { fetch: (r: Request) => Promise<Response> };
+}
+let keys: ReturnType<typeof createRemoteJWKSet> | undefined;
+export async function identity(req: Request, e: Env) {
+  const token = req.headers.get("Cf-Access-Jwt-Assertion");
+  if (!token || !e.ISSUER || !e.AUD || !e.EMAIL || !e.REPO || !e.TOKEN)
+    return false;
+  keys ??= createRemoteJWKSet(new URL(`${e.ISSUER}/cdn-cgi/access/certs`));
+  const { payload } = await jwtVerify(token, keys, {
+    issuer: e.ISSUER,
+    audience: e.AUD,
+    algorithms: ["RS256"],
+    requiredClaims: ["exp", "email"],
+  });
+  return payload.email === e.EMAIL;
+}
+const reply = (x: unknown, status = 200) =>
+  Response.json(x, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+export async function api(req: Request, e: Env) {
+  const git = async (p: string, data?: unknown, method = "POST") => {
+    const r = await fetch(`https://api.github.com/repos/${e.REPO}/git/${p}`, {
+      method: data ? method : "GET",
+      headers: {
+        Authorization: `Bearer ${e.TOKEN}`,
+        "User-Agent": "Orbis",
+        "Content-Type": "application/json",
+      },
+      body: data ? JSON.stringify(data) : undefined,
+    });
+    if (!r.ok) throw Error(String(r.status));
+    return r.json();
+  };
+  const rev = (await git("ref/heads/main")).object.sha;
+  if (req.method === "GET") {
+    if (new URL(req.url).searchParams.get("rev") === rev) return reply({ rev });
+    const { tree, truncated } = await git(`trees/${rev}?recursive=1`);
+    if (truncated) return reply({}, 413);
+    const files: Record<string, string> = {};
+    for (const f of tree)
+      if (f.type === "blob" && allowed(f.path)) {
+        const blob = await git(`blobs/${f.sha}`);
+        const s = blob.content.replace(/\s/g, "");
+        files[f.path] = binary(f.path)
+          ? s
+          : new TextDecoder().decode(
+              Uint8Array.from(atob(s), (c) => c.charCodeAt(0)),
+            );
+      }
+    return reply({ rev, files });
+  }
+  const bytes = await req.arrayBuffer();
+  if (bytes.byteLength > 24000000) return reply({}, 413);
+  const data = JSON.parse(new TextDecoder().decode(bytes));
+  if (data.rev !== rev) return reply({}, 409);
+  const tree = [];
+  for (const [path, v] of Object.entries(data.changes)) {
+    if (
+      !allowed(path) ||
+      (v !== null && (typeof v !== "string" || v.length > 11000000))
+    )
+      return reply({}, 400);
+    const sha =
+      v === null
+        ? null
+        : (
+            await git("blobs", {
+              content: v,
+              encoding: binary(path) ? "base64" : "utf-8",
+            })
+          ).sha;
+    tree.push({ path, mode: "100644", type: "blob", sha });
+  }
+  if (!tree.length) return reply({ rev });
+  const base_tree = (await git(`commits/${rev}`)).tree.sha;
+  const next = (await git("trees", { base_tree, tree })).sha;
+  const commit = await git("commits", {
+    tree: next,
+    parents: [rev],
+    message: "Orbis · mise à jour des connaissances",
+  });
+  try {
+    await git("refs/heads/main", { sha: commit.sha, force: false }, "PATCH");
+  } catch (err) {
+    if (String(err).includes("422")) return reply({}, 409);
+    throw err;
+  }
+  return reply({ rev: commit.sha });
+}
+export default {
+  async fetch(req: Request, e: Env) {
+    const url = new URL(req.url);
+    if (!(await identity(req, e).catch(() => false))) return reply({}, 403);
+    if (url.pathname !== "/api") return e.ASSETS.fetch(req);
+    if (
+      req.method !== "GET" &&
+      (req.method !== "POST" ||
+        req.headers.get("origin") !== url.origin ||
+        req.headers.get("content-type") !== "application/json")
+    )
+      return reply({}, 403);
+    try {
+      return await api(req, e);
+    } catch {
+      return reply({}, 502);
+    }
+  },
+};

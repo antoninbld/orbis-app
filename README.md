@@ -1,2 +1,90 @@
-# orbis-app
-Orbis — Personal interactive 3D historical atlas
+# Orbis · Atlas personnel d’histoire
+
+[Télécharger Orbis.html](distribution/Orbis.html?raw=true) · [Cahier des charges](SPEC.md) · [Modèle de fiche](templates/Orbis-Modele.md)
+
+![Aperçu du globe Orbis](distribution/Orbis-Apercu.png)
+
+La version autonome de ce dossier est un instantané. Après une modification du code, exécuter `npm run build` puis copier `dist/index.html` dans `distribution/Orbis.html` pour la mettre à jour.
+
+## Premier essai sous Windows
+
+Ouvrir Orbis.html avec Chrome ou Edge, depuis un dossier stable. Activer l’accélération graphique pour la Terre en 3D. Tout est intégré, y compris les exemples. Ctrl + K puis « Mexique » et Entrée ouvre le pays. Dans la deuxième fiche, déplier « Voir les lieux », activer « bataille », puis choisir Palo Alto. Échap remonte les niveaux de lecture.
+
+La molette règle le zoom, le glisser fait tourner la Terre. Le bouton du bas ouvre les filtres par année. Le menu en haut à droite regroupe bibliothèque, quiz, favoris, historique local, anniversaires et sauvegarde. Les cartes des pays peu renseignés sont à compléter. Le globe représente les frontières contemporaines, avec les conventions de Natural Earth.
+
+Le HTML local et le serveur de développement utilisent IndexedDB dans le navigateur. Les trois exemples font partie du jeu local initial. Le fichier HTML ne se réécrit pas. Les données peuvent disparaître si le navigateur est réinitialisé ou si le fichier change d’emplacement. Éviter les fenêtres privées et les éditions simultanées dans plusieurs onglets.
+
+**Sauvegarde.** Menu → Exporter la bibliothèque. Conserver le ZIP en dehors du navigateur avant chaque changement de machine ou mise à jour. Pour restaurer, Menu → Importer → choisir le ZIP. Les collisions sont ignorées par défaut. Choisir Remplacer pour les fichiers souhaités. Les fiches absentes de l’archive restent en place. Ne charger que des archives de confiance, au maximum 24 Mo décompressés et 8 Mo par élément. Les images et PDF restent dans medias/ et ne sont pas supprimés avec une fiche.
+
+## Sources et exécution
+
+Le dossier extrait contient les sources. Ouvrir PowerShell dans ce dossier avec Node.js 24 et npm installés.
+
+```powershell
+npm ci
+npm run dev
+```
+
+Ouvrir l’adresse locale indiquée. Pour produire soi-même le HTML autonome et lancer les vérifications, exécuter les commandes suivantes.
+
+```powershell
+npm run check
+npm run lint
+npm test
+npm run build
+Copy-Item dist/index.html Orbis.html
+$env:CHROME = "C:\Program Files\Google\Chrome\Application\chrome.exe"
+node browser.mjs
+node smoke.mjs
+```
+
+Adapter CHROME au chemin de son navigateur Chromium. Le script browser écrit des captures dans le dossier temporaire. Le contrôle TypeScript concerne les modules TS, l’interface utilise JSX et JavaScript. Le fichier de production ouvert par HTTP attend le Worker privé. Pour la démonstration utiliser le double-clic local ou npm run dev.
+
+## Connaissances
+
+Utiliser templates/Orbis-Modele.md et templates/Prompt-ChatGPT.txt. Un identifiant stable par note, avec lettres minuscules ASCII, chiffres, tirets ou soulignement. Schéma 1, title et countries obligatoires avec id. Pays actuels en ISO alpha-2, plus XK pour le Kosovo, XS pour le Somaliland, XC pour Chypre du Nord et XG pour Siachen. Les dépendances australiennes identifiées AU sont regroupées. L’échelle 1:50 millions limite le pointage de petits territoires. La recherche par nom ou code complète le pointage.
+
+Les dates sont entre guillemets, par exemple "1846", "1846-05", "1846-05-08", "-44". Pas d’année zéro. Sans end, seule l’année de début est retenue par le filtre. Les fiches non datées sont visibles sans filtre. Les périodes, tags et related sont des listes. Pour les quiz, écrire une ligne « > [!question]- Pourquoi ? » puis « > Réponse ». La frise de lecture reprend la liste de la section Déroulement.
+
+- fiches/identifiant.md contient le texte avec en-tête YAML. Utiliser [[identifiant|titre]] pour un lien interne. Depuis Obsidian, conserver le nom correspondant à l’id et des liens relatifs vers ../medias/.
+- medias/ contient photos JPG, PNG, WebP et PDF. Utiliser des noms simples sans sous-dossier. Les PDF sont proposés au téléchargement.
+- geo/identifiant.geojson contient une FeatureCollection. Chaque feature contient geometry de type Point ou LineString, coordonnées [longitude, latitude] et properties comprenant type, label, id du pays, date, source et schema (booléen pour un tracé schématique). Types prévus bataille, mouvement (ordre du tracé), relation, route. La propriété camps à la racine associe les pays à 1 ou 2. Voir l’export de la fiche de guerre et exemples/route.geojson, tracé fictif hors index. Renommer ce dernier selon l’id avant import. Les tracés complexes doivent être découpés et densifiés.
+- pays/MX.json contient une présentation personnalisée sous forme de chaîne JSON. etat/favoris.json contient un tableau des identifiants. Historique et thème restent dans le navigateur.
+
+## GitHub privé et Obsidian
+
+Aucun compte distant n’est nécessaire pour l’essai. Pour préparer la synchronisation, créer deux dépôts privés avec branche main. Le dépôt orbis-app reçoit les sources sans node_modules, dist, secrets ou notes. Initialiser orbis-histoire avec un README puis le cloner séparément. N’y mettre que les données Orbis. Pour partir des exemples, extraire le ZIP exporté dans orbis-histoire. Le serveur lit uniquement les chemins prévus ci-dessus.
+
+Ouvrir orbis-histoire comme coffre Obsidian autonome. Autre possibilité, le cloner dans un sous-dossier exclu du Git du coffre parent et des autres mécanismes de synchronisation. Ignorer .obsidian/ et .trash/. Avant de modifier puis après avoir terminé dans Obsidian, depuis le dépôt des fiches, utiliser GitHub Desktop ou les commandes suivantes.
+
+```powershell
+git pull --ff-only
+# Après édition, vérifier le contenu
+git status
+git add -A
+git diff --cached --stat
+git commit -m "Mise à jour des fiches"
+git push origin main
+```
+
+Si le pull ou le push échoue, garder les versions locales, comparer les changements distants et résoudre les conflits avant de pousser. Ne pas forcer. Le navigateur vérifie la révision au retour de focus. En cas de conflit, sauvegarder le ZIP proposé et réimporter sélectivement le brouillon. Une modification locale non poussée n’est pas visible sur le web.
+
+## Mise en ligne privée facultative
+
+Le Worker fourni est une intégration à valider sur comptes réels. Ne pas utiliser GitHub Pages pour exposer les notes. Ne pas joindre le dépôt des notes à la compilation. Prévoir un jeton GitHub restreint au dépôt orbis-histoire, autorisation Contents en lecture et écriture. Aucun secret dans le code ou les variables VITE_.
+
+1. Installer Wrangler avec npm, puis se connecter avec `npx wrangler login`. Vérifier le nom du Worker dans wrangler.toml. Lancer `npm run build` puis, uniquement si la mise en ligne est décidée, `npx wrangler deploy`. Sans secrets configurés, le Worker refuse l’accès. Garder run_worker_first actif.
+2. Dans Cloudflare, protéger le Worker entier par Access, y compris /api. Restreindre la politique à une adresse électronique unique. Désactiver les prévisualisations et toute URL de contournement. Relever l’URL d’émetteur Access sans barre finale et l’audience de l’application.
+3. Définir les cinq secrets côté Worker via le tableau de bord ou `npx wrangler secret put NOM`. ISSUER contient l’URL https://nom.cloudflareaccess.com, AUD l’audience Access, EMAIL l’adresse autorisée, REPO la valeur propriétaire/orbis-histoire et TOKEN le jeton limité. Les tests de signature en local ne remplacent pas une validation du domaine.
+4. Vérifier en navigation privée le refus sans session et avec une autre adresse. Vérifier ensuite avec le bon compte la lecture, la création, le commit dans main, la synchronisation Obsidian puis la gestion d’une modification concurrente. Tester d’abord sur un jeu de données jetable. Pour des déploiements ultérieurs, connecter seulement orbis-app à Workers Builds avec npm run build et npx wrangler deploy.
+5. Contrôler les plafonds du forfait avant déploiement, notamment taille des ressources statiques, minutes de build, requêtes, mémoire, durée CPU, sous-requêtes par invocation et limites API GitHub. À chaque révision modifiée, la lecture actuelle demande l’arbre puis un appel par fichier autorisé. Une bibliothèque importante exigera un index incrémental et un chargement des médias à la demande. Aucune garantie de gratuité à toute échelle.
+
+## Crédits
+
+Natural Earth, données du domaine public sur https://www.naturalearthdata.com/ . Raster NE2_50M_SR_W, pays et villes 50m, couleurs et relief adaptés. Pour les régénérer, lancer `python -m pip install pyshp Pillow numpy` puis `python atlas.py` depuis la racine. Les fichiers sont déjà intégrés. Illustrations anciennes du domaine public redimensionnées, disponibles sur Wikimedia Commons.
+
+- [Carl Nebel, entrée de Scott à Mexico](https://commons.wikimedia.org/wiki/File:Nebel_Mexican_War_12_Scott_in_Mexico_City_(cropped).jpg)
+- [Robert Jenkins Onderdonk, The Fall of the Alamo](https://commons.wikimedia.org/wiki/File:FalloftheAlamo.jpg)
+- [Carte de 1847](https://commons.wikimedia.org/wiki/File:Map_of_Mexico_1847.jpg)
+
+Polices Inter et Source Serif 4, SIL Open Font License. Composants et bibliothèques selon leurs licences npm. Le cahier des charges original est dans SPEC.md. Les illustrations historiques remplacent les photographies dans les deux portraits d’exemple. Les autres pays disposent d’un cadrage de la carte. Ni IA, ni évolution des frontières ne sont activées.
