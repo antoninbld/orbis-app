@@ -1,3 +1,4 @@
+import { steps } from "./palette.js";
 import coverTexture from "./assets/cover.jpg";
 import React, { useEffect, useRef, useState as state } from "react";
 import { createRoot } from "react-dom/client";
@@ -829,15 +830,10 @@ function App() {
             <Layers />
             {progress ? "Fiches par pays" : "Afficher la progression"}
             {progress &&
-              ["0", "1", "2–4", "5–9", "10+"].map((l, i) => (
-                <span key={l}>
-                  <u
-                    style={{
-                      opacity: i ? 0.27 + i * 0.18 : 0.9,
-                      background: i ? "#ffb35b" : "#677383",
-                    }}
-                  />
-                  {l}
+              steps.map(({ label, color }) => (
+                <span key={label}>
+                  <u style={{ background: color }} />
+                  {label}
                 </span>
               ))}
           </button>

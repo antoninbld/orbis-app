@@ -1,3 +1,4 @@
+import { progression } from "./palette.js";
 import {
   WebGLRenderer,
   OrthographicCamera,
@@ -19,7 +20,7 @@ const rad = Math.PI / 180,
 const shader = `
 uniform sampler2D earth,mask,palette;
 uniform vec2 size,center,angle;
-uniform float radius;
+uniform float radius, hovered;
 float land(vec2 uv){return texture2D(mask,uv).r;}
 void main(){
  vec2 p=(gl_FragCoord.xy-center)/radius;
@@ -32,12 +33,20 @@ void main(){
  vec3 col=texture2D(earth,uv).rgb;
  float id=land(uv);
  vec4 tint=texture2D(palette,vec2((id*255.+.5)/256.,.5));
- col=mix(col,tint.rgb,tint.a*.77);
+ float relief=dot(col,vec3(.299,.587,.114));
+ bool focus=abs(id*255.-hovered)<.5;
+ vec2 dx=dFdx(uv)*1.6,dy=dFdy(uv)*1.6;
+ col=mix(col,tint.rgb*(.82+.26*relief),tint.a);
  vec2 a=vec2(.000205,0.)*clamp(480./radius,.56,1.8);
  if(land(uv+a)!=id||land(uv+a.yx*2.)!=id)col=mix(col,tint.a>.0?tint.rgb:vec3(.94,.88,.72),tint.a>.0?.91:.61);
  float light=dot(vec3(p,z),normalize(vec3(-.44,.48,.87)));
  col*=.37+.65*smoothstep(-.4,.85,light);
  col+=vec3(.28,.62,.94)*pow(1.-z,3.8)*(.65+.4*light);
+ if(focus){
+   col=mix(col,vec3(.0,.89,.83)*(.75+.32*relief),.86);
+   if(land(uv+dx)!=id || land(uv-dx)!=id || land(uv+dy)!=id || land(uv-dy)!=id)
+     col=vec3(.63,1.,.98);
+ }
  gl_FragColor=vec4(col,1.);
 }`;
 export function globe(el, canvas, tip, select) {
@@ -90,6 +99,7 @@ export function globe(el, canvas, tip, select) {
     size: { value: [1, 1] },
     angle: { value: [0, 0] },
     radius: { value: 1 },
+    hovered: { value: -1 },
     center: { value: [0, 0] },
   };
   const m = new ShaderMaterial({
@@ -162,18 +172,20 @@ export function globe(el, canvas, tip, select) {
     for (const a of countries) {
       const n = props.counts?.[a.id] || 0,
         idx = props.selected?.indexOf(a.id) ?? -1;
-      const alpha = n >= 10 ? 160 : n >= 5 ? 135 : n >= 2 ? 107 : n ? 76 : 0;
       bytes.set(
-        hover === a
-          ? [255, 231, 173, 153]
-          : idx >= 0
-            ? props.camps?.[a.id] === 2
-              ? [110, 196, 241, 140]
-              : [255, 157, 48, 175]
-            : [253, 159, 57, props.progress ? alpha : 0],
+        idx >= 0
+          ? props.camps?.[a.id] === 2
+            ? [110, 196, 241, 140]
+            : [255, 157, 48, 175]
+          : progression(props.progress ? n : 0),
         4 * a.i,
       );
     }
+    if (hover) {
+      const count = props.counts?.[hover.id] || 0;
+      tip.textContent = `${hover.n} · ${count} fiche${count > 1 ? "s" : ""}`;
+    }
+    u.hovered.value = hover?.i ?? -1;
     palette.needsUpdate = true;
     u.radius.value = r * dpr;
     u.angle.value = [view.x * rad, view.y * rad];
@@ -357,7 +369,6 @@ export function globe(el, canvas, tip, select) {
     if (hover) {
       tip.style.left = `${min(w - 225, e.clientX + 16)}px`;
       tip.style.top = `${e.clientY + 15}px`;
-      tip.textContent = `${hover.n} · ${props.counts[hover.id] || 0} fiche(s)`;
     }
     draw();
   };

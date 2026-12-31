@@ -89,3 +89,18 @@ test("Identité signée mais non autorisée", async (t) => {
   });
   assert.equal((await worker.fetch(req, config)).status, 403);
 });
+
+test("Couleurs de progression et seuils de la légende", async () => {
+  const { progression, steps } = await import("./palette.js");
+  assert.equal(progression(0)[3], 0);
+  for (const [i, counts] of [[1], [2, 3, 4], [5, 9], [10, 100]].entries()) {
+    for (const n of counts) {
+      const [r, g, b] = progression(n);
+      assert.ok(r > g && r > b);
+      assert.equal(
+        Number.parseInt(steps[i + 1].color.slice(1), 16),
+        (r << 16) + (g << 8) + b,
+      );
+    }
+  }
+});
