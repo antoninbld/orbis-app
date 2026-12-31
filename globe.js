@@ -11,7 +11,7 @@ import {
   NearestFilter,
   RepeatWrapping,
 } from "three";
-import earth from "./assets/earth.jpg";
+import earth from "./assets/earth.webp";
 import mask from "./assets/mask.png";
 import atlas from "./assets/atlas.json";
 export const { countries, cities } = atlas;

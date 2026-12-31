@@ -1,3 +1,5 @@
+import { vectorGlobe } from "./mapbox.js";
+import { validToken, tokenKey } from "./map-config.js";
 import { steps } from "./palette.js";
 import coverTexture from "./assets/cover.jpg";
 import React, { useEffect, useRef, useState as state } from "react";
@@ -29,6 +31,7 @@ import {
   Copy,
   Maximize2,
   MapPin,
+  Map as MapIcon,
   Layers,
   Compass,
   MoreHorizontal,
@@ -161,6 +164,25 @@ function validate(p, v) {
   }
 }
 function App() {
+  const [token, changeToken] = state(() =>
+    validToken(localStorage[tokenKey]) ? localStorage[tokenKey] : "",
+  );
+  const [mapStatus, mapMessage] = state("");
+  const [mapError, mapFailed] = state("");
+  const tokenInput = useRef();
+  const mapActive = !!token && !mapError;
+  function changeMap(value) {
+    const t = value.trim();
+    if (t && !validToken(t)) {
+      notify("Utilise un jeton public Mapbox commençant par pk.");
+      return;
+    }
+    if (t) localStorage.setItem(tokenKey, t);
+    else localStorage.removeItem(tokenKey);
+    world();
+    mapFailed("");
+    changeToken(t);
+  }
   const [files, update] = state({}),
     [light, theme] = state(localStorage.theme === "light"),
     [country, C] = state(),
@@ -402,15 +424,6 @@ function App() {
     const refresh = () => current.current.refresh();
     const show = (t) => current.current.show(t);
     refresh();
-    try {
-      engine.current = globe(
-        ...["earth", "labels", "tip"].map((id) => document.getElementById(id)),
-        (c) => current.current.choose(c),
-      );
-    } catch {
-      msg("WebGL indisponible · utilisez la recherche");
-      show("Recherche");
-    }
     function keydown(e) {
       if (e.key === "Escape") current.current.close();
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -428,12 +441,57 @@ function App() {
     window.addEventListener("beforeunload", leave);
     if (!local) window.addEventListener("focus", refresh);
     return () => {
-      engine.current?.dispose();
       document.removeEventListener("keydown", keydown);
       window.removeEventListener("focus", refresh);
       window.removeEventListener("beforeunload", leave);
     };
   }, []);
+  useEffect(() => {
+    const select = (c) => current.current.choose(c);
+    const tip = document.getElementById("tip");
+    if (mapActive) {
+      mapMessage("Chargement de Mapbox…");
+      const fail = (reason) => {
+        mapMessage("");
+        mapFailed(reason);
+        if (!current.current.modal) current.current.show("Cartographie");
+        else msg(reason);
+      };
+      try {
+        engine.current = vectorGlobe(
+          document.getElementById("vector-map"),
+          token,
+          countries,
+          tip,
+          select,
+          fail,
+          () => mapMessage(""),
+        );
+      } catch {
+        fail(
+          "Impossible de démarrer Mapbox. Vérifie que WebGL 2 est disponible.",
+        );
+      }
+    } else {
+      mapMessage("");
+      try {
+        engine.current = globe(
+          document.getElementById("earth"),
+          document.getElementById("labels"),
+          tip,
+          select,
+        );
+      } catch {
+        msg("WebGL indisponible · utilisez la recherche");
+        current.current.show("Recherche");
+      }
+    }
+    return () => {
+      engine.current?.dispose();
+      engine.current = undefined;
+      tip.hidden = true;
+    };
+  }, [token, mapActive]);
   useEffect(() => {
     engine.current?.update({
       counts,
@@ -722,8 +780,14 @@ function App() {
   return (
     <main className={light ? "light" : ""}>
       <Stars />
-      <canvas id="earth" />
-      <canvas id="labels" />
+      {mapActive ? (
+        <div id="vector-map" className={country ? "withPanel" : ""} />
+      ) : (
+        <>
+          <canvas id="earth" />
+          <canvas id="labels" />
+        </>
+      )}
       <span id="tip" hidden />
       <header className={country ? "compact" : ""}>
         <button type="button" className="logo" onClick={world}>
@@ -811,6 +875,13 @@ function App() {
         </section>
       )}
       <div className={`controls glass ${country ? "shift" : ""}`}>
+        <Icon
+          i={MapIcon}
+          t="Cartographie Mapbox"
+          on={mapActive}
+          action={() => show("Cartographie")}
+        />
+        <i />
         <Icon i={Globe2} t="Vue mondiale" action={world} />
         <i />
         <Icon
@@ -848,9 +919,10 @@ function App() {
           {filter ? <ChevronDown /> : <ChevronUp />}
         </button>
       </div>
-      <div className="credit">
-        Frontières actuelles <span>·</span> Natural Earth
-      </div>
+      {!mapActive && (
+        <div className="credit">Frontières actuelles · Natural Earth</div>
+      )}
+      {mapStatus && <div className="loadingMap glass">{mapStatus}</div>}
       {country && (
         <>
           <button
@@ -1152,8 +1224,89 @@ function App() {
               <h2>{modal}</h2>
               <Icon i={X} t="Fermer la fenêtre" action={close} />
             </div>
+            {modal === "Cartographie" && (
+              <div className="mapSettings">
+                <small>Globe 3D · Mapbox Standard</small>
+                <p>
+                  Cartes vectorielles en français, du globe aux rues. Les
+                  couleurs de progression s’allègent au zoom pour laisser
+                  apparaître les détails.
+                </p>
+                {mapError && (
+                  <p role="alert">
+                    {mapError} Le globe local reste disponible.
+                  </p>
+                )}
+                {mapActive && <p>Mapbox activé sur ce navigateur.</p>}
+                <p>
+                  <a
+                    href="https://console.mapbox.com/account/access-tokens/"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Créer un jeton public Mapbox ↗
+                  </a>
+                </p>
+                <p>
+                  Conserve les autorisations publiques par défaut.
+                  {location.protocol === "https:" && (
+                    <>
+                      {" "}
+                      Pour ce site, limite les URL autorisées à{" "}
+                      <strong>{location.origin}</strong>.
+                    </>
+                  )}
+                </p>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const v = tokenInput.current.value.trim();
+                    if (v) changeMap(v);
+                  }}
+                >
+                  <label>
+                    Jeton public (pk.)
+                    <input
+                      className="query"
+                      type="password"
+                      autoComplete="off"
+                      ref={tokenInput}
+                      required
+                      placeholder={
+                        token ? "Remplacer le jeton enregistré" : "pk.…"
+                      }
+                    />
+                  </label>
+                  <div className="wrap">
+                    <button type="submit" className="active">
+                      Activer Mapbox
+                    </button>
+                    {mapError && (
+                      <button type="button" onClick={() => changeMap(token)}>
+                        Réessayer
+                      </button>
+                    )}
+                    {token && (
+                      <button type="button" onClick={() => changeMap("")}>
+                        Effacer le jeton et revenir au globe local
+                      </button>
+                    )}
+                  </div>
+                </form>
+                <p>
+                  Le jeton public reste enregistré dans ce navigateur et
+                  accompagne les requêtes à Mapbox. Les chargements sont
+                  comptabilisés sur ton compte Mapbox. Tes fiches ne sont pas
+                  publiées. N’utilise jamais de jeton secret.
+                </p>
+              </div>
+            )}
             {modal === "Menu" && (
               <div className="menu">
+                <button type="button" onClick={() => show("Cartographie")}>
+                  <Layers />
+                  Cartographie Mapbox
+                </button>
                 {entries.map(([t, A]) => (
                   <button type="button" key={t} onClick={() => show(t)}>
                     <A />

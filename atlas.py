@@ -34,3 +34,4 @@ for y in range(0,h,128):
  img.paste(Image.fromarray(np.uint8(np.clip(np.where(((m==0)&(b>r+15))[:,:,None],sea,land),0,255))),box)
 img.save(out/'earth.jpg',quality=90)
 img.resize((1800,900)).save(out/'cover.jpg',quality=83)
+Image.open(out/'earth.jpg').save(out/'earth.webp',quality=84)

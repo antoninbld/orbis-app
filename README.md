@@ -6,6 +6,14 @@
 
 La version autonome de ce dossier est un instantané. Après une modification du code, exécuter `npm run build` puis copier `dist/index.html` dans `distribution/Orbis.html` pour la mettre à jour.
 
+## Carte Mapbox
+
+Dans le menu en haut à droite, choisir **Cartographie Mapbox** ou utiliser le bouton en forme de carte au-dessus du bouton de vue mondiale. Créer un jeton public dédié sur https://console.mapbox.com/account/access-tokens/ avec les autorisations publiques par défaut. Pour la version GitHub Pages limiter les URL à `https://antoninbld.github.io`. Coller le jeton commençant par `pk.` dans Orbis puis choisir **Activer Mapbox**. Ne jamais déposer de jeton dans le code ou les commits.
+
+Ce réglage est propre au navigateur et persiste dans le stockage local de cette origine, accessible aux autres pages de la même origine. Le même panneau permet d’effacer le jeton. L’activation de Mapbox nécessite une connexion et les chargements sont comptés sur le compte du propriétaire du jeton, selon https://www.mapbox.com/pricing . Le mode local reste utilisable sans jeton. Une restriction GitHub Pages ne permet pas l’utilisation de ce même jeton depuis file://.
+
+Mapbox GL JS utilise le style Standard, la projection globe, des libellés français et les polygones de Mapbox Countries v1 (worldview US et all). Les entités dont le code ISO est absent du référentiel Orbis ne sont pas sélectionnables via ce fond. Le zoom atténue les aplats de couleur pour préserver les détails de la carte. La limite des polygones de pays peut différer du littoral détaillé. Les données commerciales sont fournies par Mapbox selon ses conditions. Le test `node check-map.mjs` après `npm run build:pages` utilise Chromium et une tuile synthétique locale, sans requête réelle au service. Définir CHROME si nécessaire.
+
 ## GitHub Pages
 
 Pour une publication publique, dans Settings → Pages, choisir Deploy from a branch, main et /docs. Ne pas sélectionner la racine. GitHub Pages ne fournit pas le serveur privé. Les trois exemples font partie du site. Les fiches ajoutées ensuite restent dans la mémoire du navigateur (IndexedDB) et ne se synchronisent pas avec GitHub. Les autres sites publiés sur le même domaine peuvent partager cette origine. Éviter les informations confidentielles. Exporter le ZIP avant de changer de navigateur ou d’adresse.

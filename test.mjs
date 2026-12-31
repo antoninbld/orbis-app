@@ -104,3 +104,16 @@ test("Couleurs de progression et seuils de la légende", async () => {
     }
   }
 });
+
+test("Mapbox · filtrage des jetons et couleurs de sélection", async () => {
+  const { mapColor, validToken } = await import("./map-config.js");
+  const { steps } = await import("./palette.js");
+  for (const t of ["sk.fake.value", "pk.incomplet", "", undefined])
+    assert.equal(validToken(t), false);
+  assert.ok(validToken("pk.exemple.signature"));
+  const p = { counts: { MX: 3, FR: 0 }, progress: true };
+  assert.equal(mapColor("MX", p, steps), steps[2].color);
+  assert.equal(mapColor("FR", p, steps), null);
+  assert.equal(mapColor("MX", { ...p, progress: false }, steps), null);
+  assert.equal(mapColor("MX", { ...p, selected: ["MX"] }, steps), "#ff9d30");
+});
