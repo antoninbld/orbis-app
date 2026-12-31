@@ -75,8 +75,9 @@ const dates = (a) =>
     .join(" – ") || "Sans date";
 const flag = (id) =>
   [...id].map((x) => String.fromCodePoint(127397 + x.charCodeAt(0))).join("");
-const local = location.protocol === "file:" || import.meta.env.DEV;
-const key = "orbis-v1";
+const pages = import.meta.env.MODE === "pages";
+const local = pages || location.protocol === "file:" || import.meta.env.DEV;
+const key = pages ? "orbis-pages-v1" : "orbis-v1";
 function download(name, data) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([data]));

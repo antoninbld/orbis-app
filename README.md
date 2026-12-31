@@ -6,6 +6,12 @@
 
 La version autonome de ce dossier est un instantané. Après une modification du code, exécuter `npm run build` puis copier `dist/index.html` dans `distribution/Orbis.html` pour la mettre à jour.
 
+## GitHub Pages
+
+Pour une publication publique, dans Settings → Pages, choisir Deploy from a branch, main et /docs. Ne pas sélectionner la racine. GitHub Pages ne fournit pas le serveur privé. Les trois exemples font partie du site. Les fiches ajoutées ensuite restent dans la mémoire du navigateur (IndexedDB) et ne se synchronisent pas avec GitHub. Les autres sites publiés sur le même domaine peuvent partager cette origine. Éviter les informations confidentielles. Exporter le ZIP avant de changer de navigateur ou d’adresse.
+
+Pour actualiser la version Pages après une modification, exécuter `npm ci` puis `npm run build:pages` et versionner docs/index.html. Le mode privé du Worker reste distinct.
+
 ## Premier essai sous Windows
 
 Ouvrir Orbis.html avec Chrome ou Edge, depuis un dossier stable. Activer l’accélération graphique pour la Terre en 3D. Tout est intégré, y compris les exemples. Ctrl + K puis « Mexique » et Entrée ouvre le pays. Dans la deuxième fiche, déplier « Voir les lieux », activer « bataille », puis choisir Palo Alto. Échap remonte les niveaux de lecture.
