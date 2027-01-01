@@ -161,3 +161,45 @@ test("Configuration Mapbox réservée au propriétaire et sans secret GitHub", a
     403,
   );
 });
+import { readLibrary } from "./loading.js";
+test("Chargement progressif, fichiers binaires et réponse tronquée", async (t) => {
+  const tree = [
+    { path: "medias/a.jpg", sha: "a", type: "blob" },
+    { path: "fiches/b.md", sha: "b", type: "blob" },
+    { path: "README.md", type: "blob" },
+  ];
+  const payloads = [
+    { object: { sha: "rev" } },
+    { tree },
+    { content: "YWJj" },
+    { content: Buffer.from("Été").toString("base64") },
+  ];
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json(payloads.shift()),
+  );
+  const response = await api(
+    new Request("https://orbis.local/api", {
+      headers: { accept: "application/x-ndjson" },
+    }),
+    {},
+  );
+  const points = [];
+  const data = await readLibrary(response, (n, total) =>
+    points.push([n, total]),
+  );
+  assert.deepEqual(points, [
+    [0, 2],
+    [1, 2],
+    [2, 2],
+  ]);
+  assert.equal(data.rev, "rev");
+  assert.equal(data.files["medias/a.jpg"], "YWJj");
+  assert.equal(data.files["fiches/b.md"], "Été");
+  const truncated = new Response('{"total":1}\n', {
+    headers: { "content-type": "application/x-ndjson" },
+  });
+  await assert.rejects(
+    readLibrary(truncated, () => {}),
+    /incomplète/,
+  );
+});

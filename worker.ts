@@ -48,17 +48,56 @@ export async function api(req: Request, e: Env) {
     if (new URL(req.url).searchParams.get("rev") === rev) return reply({ rev });
     const { tree, truncated } = await git(`trees/${rev}?recursive=1`);
     if (truncated) return reply({}, 413);
+    const entries = tree.filter(
+      (f: { type: string; path: string }) =>
+        f.type === "blob" && allowed(f.path),
+    );
+    async function read(f: { sha: string; path: string }) {
+      const blob = await git(`blobs/${f.sha}`);
+      const s = blob.content.replace(/\s/g, "");
+      return binary(f.path)
+        ? s
+        : new TextDecoder().decode(
+            Uint8Array.from(atob(s), (c) => c.charCodeAt(0)),
+          );
+    }
+    if (req.headers.get("accept") === "application/x-ndjson") {
+      const encoder = new TextEncoder();
+      const line = (data: unknown) =>
+        encoder.encode(`${JSON.stringify(data)}\n`);
+      let index = 0;
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(line({ total: entries.length }));
+        },
+        async pull(controller) {
+          const f = entries[index++];
+          if (!f) {
+            controller.enqueue(line({ rev }));
+            controller.close();
+            return;
+          }
+          try {
+            const value = await read(f);
+            controller.enqueue(line({ path: f.path, value }));
+          } catch {
+            if (controller.desiredSize !== null) {
+              controller.enqueue(line({ error: "Lecture GitHub interrompue" }));
+              controller.close();
+            }
+          }
+        },
+      });
+      return new Response(stream, {
+        headers: {
+          "Content-Type": "application/x-ndjson",
+          "Cache-Control": "private, no-store, no-transform",
+          Vary: "Accept",
+        },
+      });
+    }
     const files: Record<string, string> = {};
-    for (const f of tree)
-      if (f.type === "blob" && allowed(f.path)) {
-        const blob = await git(`blobs/${f.sha}`);
-        const s = blob.content.replace(/\s/g, "");
-        files[f.path] = binary(f.path)
-          ? s
-          : new TextDecoder().decode(
-              Uint8Array.from(atob(s), (c) => c.charCodeAt(0)),
-            );
-      }
+    for (const f of entries) files[f.path] = await read(f);
     return reply({ rev, files });
   }
   const bytes = await req.arrayBuffer();

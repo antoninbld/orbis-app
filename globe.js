@@ -49,7 +49,7 @@ void main(){
  }
  gl_FragColor=vec4(col,1.);
 }`;
-export function globe(el, canvas, tip, select) {
+export function globe(el, canvas, tip, select, progress, failure) {
   const renderer = new WebGLRenderer({
       canvas: el,
       alpha: true,
@@ -77,18 +77,32 @@ export function globe(el, canvas, tip, select) {
   const draw = () => {
     if (!dead && !frame) frame = requestAnimationFrame(render);
   };
+  let textures = 0;
+  function textureLoaded() {
+    if (dead) return;
+    if (++textures === 1) progress?.(20);
+    draw();
+  }
+  const textureError = () => {
+    if (!dead) failure?.();
+  };
   const loader = new TextureLoader(),
-    tex = loader.load(earth, draw),
-    map = loader.load(mask, (t) => {
-      const a = document.createElement("canvas"),
-        im = t.image;
-      a.width = im.width;
-      a.height = im.height;
-      const c = a.getContext("2d");
-      c.drawImage(im, 0, 0);
-      ids = c.getImageData(0, 0, a.width, a.height).data;
-      draw();
-    });
+    tex = loader.load(earth, textureLoaded, undefined, textureError),
+    map = loader.load(
+      mask,
+      (t) => {
+        const a = document.createElement("canvas"),
+          im = t.image;
+        a.width = im.width;
+        a.height = im.height;
+        const c = a.getContext("2d");
+        c.drawImage(im, 0, 0);
+        ids = c.getImageData(0, 0, a.width, a.height).data;
+        textureLoaded();
+      },
+      undefined,
+      textureError,
+    );
   tex.wrapS = map.wrapS = RepeatWrapping;
   map.minFilter = map.magFilter = NearestFilter;
   map.generateMipmaps = false;
@@ -194,6 +208,10 @@ export function globe(el, canvas, tip, select) {
     u.angle.value = [view.x * rad, view.y * rad];
     u.center.value = [w * view.f * dpr, h * 0.5 * dpr];
     renderer.render(scene, camera);
+    if (textures === 2) {
+      textures++;
+      progress?.(35);
+    }
     ctx.clearRect(0, 0, w, h);
     const labels = [];
     function label(a, type) {

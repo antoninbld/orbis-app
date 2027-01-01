@@ -786,3 +786,51 @@ header .syncButton.glass {
     display: none;
   }
 }
+.startup.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  bottom: 36px;
+  min-height: 48px;
+  border-radius: 28px;
+  padding: 0 20px;
+  font-weight: 500;
+}
+.startup progress {
+  appearance: none;
+  width: clamp(100px, 12vw, 200px);
+  height: 6px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--line);
+  accent-color: var(--accent);
+}
+.startup progress::-webkit-progress-bar {
+  background: transparent;
+}
+.startup progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 6px;
+}
+.startup progress::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: 6px;
+}
+.startup span:last-child {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  text-align: right;
+  width: 48px;
+}
+.aboveStartup {
+  bottom: 96px;
+}
+main:has(.startup) .time {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .startup progress::-webkit-progress-value {
+    transition: width 0.18s ease-out;
+  }
+}

@@ -15,6 +15,14 @@ let rev = "first",
 let configured = true;
 await p.route("**/*", async (r) => {
   const u = new URL(r.request().url());
+  if (u.pathname.includes("/styles/v1/"))
+    return r.fulfill({
+      json: {
+        version: 8,
+        sources: {},
+        layers: [{ id: "background", type: "background" }],
+      },
+    });
   if (u.host !== "orbis.test") return r.fulfill({ status: 204 });
   if (u.pathname === "/api/mapbox")
     return r.fulfill({ json: { token: configured ? "pk.cloud.test" : "" } });

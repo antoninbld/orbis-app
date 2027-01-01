@@ -1,3 +1,4 @@
+import { readLibrary } from "./loading.js";
 import { vectorGlobe } from "./mapbox.js";
 import { validToken, tokenKey } from "./map-config.js";
 import { steps } from "./palette.js";
@@ -196,6 +197,16 @@ function App() {
       controller.abort();
     };
   }, []);
+  const [chart, setChart] = state(0),
+    [library, setLibrary] = state(0),
+    [finished, finish] = state(false);
+  const percent = chart + library;
+  const loading = !finished && chart >= 0 && library >= 0;
+  useEffect(() => {
+    if (percent !== 100 || finished) return;
+    const timeout = setTimeout(() => finish(true), 650);
+    return () => clearTimeout(timeout);
+  }, [percent, finished]);
   const [mapStatus, mapMessage] = state("");
   const [mapError, mapFailed] = state("");
   const tokenInput = useRef();
@@ -251,7 +262,7 @@ function App() {
     [hist, H] = state(JSON.parse(localStorage.hist || "[]")),
     [sort, S] = state(false),
     [layers, L] = state([]),
-    [status, msg] = state("Chargement…"),
+    [status, msg] = state(""),
     [draft, D] = state(),
     [placing, place] = state(null),
     [pending, I] = state([]),
@@ -323,14 +334,33 @@ function App() {
     if (busy.current || current.current.conflict) return;
     if (!local && !navigator.onLine) {
       setSync("offline");
+      if (!store.current) {
+        setLibrary(-1);
+        msg("Hors connexion · bibliothèque indisponible");
+      }
       return;
     }
+    const initial = !store.current;
+    if (initial) setLibrary((v) => Math.max(0, v));
     const attempt = ++generation.current;
     if (!local) setSync("reading");
     try {
       const data = local
         ? { files: (await get(key)) || demo(), rev: 1 }
-        : await request();
+        : await request(
+            undefined,
+            initial
+              ? (count, total) => {
+                  if (attempt === generation.current)
+                    setLibrary((v) =>
+                      Math.max(
+                        v,
+                        10 + Math.floor((50 * count) / Math.max(1, total)),
+                      ),
+                    );
+                }
+              : undefined,
+          );
       if (attempt !== generation.current) return;
       if (!store.current || revision.current !== data.rev) {
         if (store.current && current.current.draft) {
@@ -356,29 +386,36 @@ function App() {
         }
         install(data);
       }
+      if (initial) setLibrary(65);
       if (failedWrite.current) setSync("error");
       else confirmed();
       msg("");
     } catch (e) {
       if (attempt !== generation.current) return;
+      if (initial) setLibrary(-1);
       failed(e);
       msg(`Lecture impossible · ${e.message}`);
     }
   }
-  async function request(body) {
+  async function request(body, onProgress) {
     const res = await fetch(
       !body && revision.current ? `/api?rev=${revision.current}` : "/api",
       {
         method: body ? "POST" : "GET",
         body: body && JSON.stringify(body),
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Accept: onProgress ? "application/x-ndjson" : "application/json",
+        },
         cache: "no-store",
         signal: AbortSignal.timeout(60000),
         redirect: "error",
       },
     );
     if (!res.ok) throw Error(String(res.status));
-    const data = await res.json();
+    const data = onProgress
+      ? await readLibrary(res, onProgress)
+      : await res.json();
     if (!data.rev) throw Error("Réponse GitHub incomplète");
     return data;
   }
@@ -592,6 +629,8 @@ function App() {
   }, []);
   useEffect(() => {
     if (cloudToken === null) return;
+    const advance = (n) => setChart((prev) => Math.max(prev, n));
+    advance(5);
     const select = (c, coordinates) =>
       current.current.onCountry(c, coordinates);
     const tip = document.getElementById("tip");
@@ -611,7 +650,11 @@ function App() {
           tip,
           select,
           fail,
-          () => mapMessage(""),
+          () => {
+            mapMessage("");
+            advance(35);
+          },
+          () => advance(20),
         );
       } catch {
         fail(
@@ -626,8 +669,14 @@ function App() {
           document.getElementById("labels"),
           tip,
           select,
+          advance,
+          () => {
+            setChart(-1);
+            msg("Chargement du globe impossible");
+          },
         );
       } catch {
+        setChart(-1);
         msg("WebGL indisponible · utilisez la recherche");
         current.current.show("Recherche");
       }
@@ -1130,7 +1179,9 @@ function App() {
       {!mapActive && (
         <div className="credit">Frontières actuelles · Natural Earth</div>
       )}
-      {mapStatus && <div className="loadingMap glass">{mapStatus}</div>}
+      {mapStatus && !loading && (
+        <div className="loadingMap glass">{mapStatus}</div>
+      )}
       {country && (
         <>
           <button
@@ -1927,7 +1978,18 @@ function App() {
           <img alt="" className="zoom" src={zoom} />
         </button>
       )}
-      {status && <span className="toast glass">{status}</span>}
+      {loading && (
+        <div className="startup toast glass">
+          <span>Chargement…</span>
+          <progress aria-label="Chargement d’Orbis" max="100" value={percent} />
+          <span>{percent} %</span>
+        </div>
+      )}
+      {status && (
+        <span className={loading ? "toast glass aboveStartup" : "toast glass"}>
+          {status}
+        </span>
+      )}
     </main>
   );
 }

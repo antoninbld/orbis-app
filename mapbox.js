@@ -31,6 +31,7 @@ export function vectorGlobe(
   choose,
   report,
   ready,
+  styled,
 ) {
   if (!validToken(token)) throw Error("Jeton public Mapbox invalide");
   const map = new mapboxgl.Map({
@@ -294,6 +295,7 @@ export function vectorGlobe(
         },
       });
       loaded = true;
+      styled?.();
       paint();
       map.on("mousemove", (e) => {
         if (map.isMoving()) return;
