@@ -1581,9 +1581,9 @@ function App() {
                 <small>Globe 3D · Mapbox Standard</small>
                 <p>
                   Cartes vectorielles en français, du globe aux rues.
-                  Exploration affiche la carte naturelle. Progression éclaire
-                  les contours selon le nombre de fiches. Connaissances affiche
-                  des points qui s’estompent au zoom.
+                  Exploration affiche la carte naturelle. Progression colore les
+                  pays selon le nombre de fiches. Connaissances affiche des
+                  points qui s’estompent au zoom.
                 </p>
                 {mapError && (
                   <p role="alert">

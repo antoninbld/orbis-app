@@ -20,13 +20,17 @@ export const steps = [
   "#62062f",
 ].map((color, i) => ({ color, min: thresholds[i] }));
 const dots = [
-  { min: 1, color: "#F5DEB3", radius: 3.5 },
-  { min: 2, color: "#EBC07D", radius: 4.5 },
-  { min: 5, color: "#E69B45", radius: 5.5 },
-  { min: 10, color: "#CF6A32", radius: 6.5 },
-  { min: 25, color: "#A63D28", radius: 8 },
+  { min: 1, color: "#F5DEB3" },
+  { min: 2, color: "#EBC07D" },
+  { min: 5, color: "#E69B45" },
+  { min: 10, color: "#CF6A32" },
+  { min: 25, color: "#A63D28" },
 ];
-export const marker = (n) => dots.findLast((s) => n >= s.min);
+export function marker(n) {
+  const band = dots.findLast((s) => n >= s.min);
+  if (!band) return;
+  return { color: band.color, radius: Math.min(17, 7 + 2 * Math.log2(n)) };
+}
 export function progression(n) {
   const step = steps.findLast((s) => n >= s.min);
   if (!step) return [0, 0, 0, 0];

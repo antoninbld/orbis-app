@@ -116,7 +116,12 @@ test("Couleurs de progression et seuils de la légende", async () => {
   assert.equal(progression(0)[3], 0);
   assert.equal(steps.length, 16);
   assert.equal(marker(0), undefined);
-  assert.ok(marker(25).radius > marker(1).radius);
+  assert.ok(marker(4).radius > marker(2).radius);
+  assert.equal(marker(200).radius, 17);
+  assert.deepEqual(
+    [1, 2, 5, 10, 25].map((n) => marker(n).color),
+    ["#F5DEB3", "#EBC07D", "#E69B45", "#CF6A32", "#A63D28"],
+  );
   for (const [i, step] of steps.entries()) {
     const counts = [step.min, (steps[i + 1]?.min ?? 1001) - 1];
     for (const n of counts) {
