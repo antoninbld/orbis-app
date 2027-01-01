@@ -1,4 +1,4 @@
-name = "orbis-prive"
+name = "orbis-app"
 main = "worker.ts"
 compatibility_date = "2026-01-01"
 preview_urls = false
