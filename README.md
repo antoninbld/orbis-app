@@ -40,6 +40,10 @@ Le HTML local et le serveur de développement utilisent IndexedDB dans le naviga
 
 **Sauvegarde.** Menu → Exporter la bibliothèque. Conserver le ZIP en dehors du navigateur avant chaque changement de machine ou mise à jour. Pour restaurer, Menu → Importer → choisir le ZIP. Les collisions sont ignorées par défaut. Choisir Remplacer pour les fichiers souhaités. Les fiches absentes de l’archive restent en place. Ne charger que des archives de confiance, au maximum 24 Mo décompressés et 8 Mo par élément. Les images et PDF restent dans medias/ et ne sont pas supprimés avec une fiche.
 
+## Personnaliser un pays
+
+Sur le globe, sélectionner le pays puis cliquer sur le crayon à côté de son nom pour modifier ses repères. Survoler le bandeau et choisir **Modifier la couverture** pour importer un JPEG, PNG ou WebP de 8 Mo maximum ou choisir une image parmi les fiches du pays. Le curseur règle le cadrage vertical. **Enregistrer** applique les deux onglets. **Retirer la couverture** rétablit la carte sans supprimer le fichier image. La bibliothèque privée synchronise les présentations et les images avec GitHub. La version Pages les enregistre dans le navigateur.
+
 ## Créer sa première fiche
 
 1. Dans **Bibliothèque**, choisir **Créer**. Depuis un pays, la création présélectionne ce pays.
@@ -84,7 +88,7 @@ Les dates sont entre guillemets, par exemple "1846", "1846-05", "1846-05-08", "-
 - fiches/identifiant.md contient le texte avec en-tête YAML. Utiliser [[identifiant|titre]] pour un lien interne. Depuis Obsidian, conserver le nom correspondant à l’id et des liens relatifs vers ../medias/.
 - medias/ contient photos JPG, PNG, WebP et PDF. Utiliser des noms simples sans sous-dossier. Les PDF sont proposés au téléchargement.
 - geo/identifiant.geojson contient une FeatureCollection. Chaque feature contient geometry de type Point ou LineString, coordonnées [longitude, latitude] et properties comprenant type, label, id du pays, date, source et schema (booléen pour un tracé schématique). Types prévus bataille, mouvement (ordre du tracé), relation, route. La propriété camps à la racine associe les pays à 1 ou 2. Voir l’export de la fiche de guerre et exemples/route.geojson, tracé fictif hors index. Renommer ce dernier selon l’id avant import. Les tracés complexes doivent être découpés et densifiés.
-- pays/MX.json contient une présentation personnalisée sous forme de chaîne JSON. etat/favoris.json contient un tableau des identifiants. Historique et thème restent dans le navigateur.
+- pays/MX.json contient les repères et le cadrage du pays (objet JSON de schéma 1). Les anciennes présentations sous forme de chaîne JSON restent lisibles. etat/favoris.json contient un tableau des identifiants. Historique et thème restent dans le navigateur.
 
 ## GitHub privé et Obsidian
 

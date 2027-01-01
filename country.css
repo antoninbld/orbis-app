@@ -1,0 +1,221 @@
+.countryName,
+.countryTabs,
+.countryActions,
+.countryRange {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.countryName h1 {
+  overflow-wrap: anywhere;
+}
+.countryName .icon {
+  color: var(--sub);
+}
+.countryBanner {
+  position: relative;
+  margin: 8px 0 18px;
+}
+.countryBanner .hero.short,
+.countryBanner .coverMap {
+  display: block;
+  margin: 0;
+  height: 160px;
+  width: 100%;
+  border-radius: 13px;
+}
+.changeBanner {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: #0c1625df;
+  color: #fff;
+  backdrop-filter: blur(8px);
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.changeBanner:hover {
+  background: #0c1625;
+}
+.countryBanner:hover .changeBanner,
+.changeBanner:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .changeBanner {
+    opacity: 1;
+  }
+}
+.countryFacts > div {
+  display: grid;
+  grid-template-columns: minmax(118px, 34%) 1fr;
+  gap: 12px;
+  padding: 7px 0;
+}
+.countryFacts dt,
+.populationCredit {
+  color: var(--sub);
+  font-size: 13px;
+}
+.countryFacts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.countryText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.countryEditor {
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 21px;
+  padding: 0;
+  width: min(670px, 93vw);
+  max-height: 91vh;
+  box-shadow: 0 20px 70px #0005;
+}
+.countryEditor::backdrop {
+  background: #030814ad;
+  backdrop-filter: blur(7px);
+}
+.countryEditor form {
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+}
+.countryHead {
+  padding: 24px 26px 8px;
+}
+.countryHead h2 {
+  margin: 4px 0;
+  font-size: 30px;
+}
+.countryTabs {
+  border-bottom: 1px solid var(--line);
+  padding: 0 26px;
+  gap: 20px;
+}
+.countryTabs button {
+  border-radius: 0;
+  padding: 12px 0;
+  color: var(--sub);
+  border-bottom: 2px solid transparent;
+}
+.countryTabs button[aria-pressed="true"] {
+  color: var(--accent);
+  border-bottom-color: currentColor;
+}
+.countryEditor fieldset {
+  margin: 0;
+  border: 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 22px 26px;
+  overflow: auto;
+}
+.countryEditor fieldset p {
+  font-size: 13px;
+  margin: 12px 0 20px;
+}
+.countryGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.countryGrid label {
+  display: grid;
+  gap: 7px;
+  color: var(--sub);
+  font-weight: 500;
+  font-size: 13px;
+}
+.countryGrid input,
+.countryGrid textarea {
+  width: 100%;
+  min-width: 0;
+  font:
+    14px/1.45 "Inter Variable",
+    sans-serif;
+}
+.countryGrid textarea {
+  height: auto;
+  resize: vertical;
+}
+.countryWide {
+  grid-column: 1/-1;
+}
+.countryRange {
+  margin: 16px 0;
+  font-size: 13px;
+}
+.countryRange input {
+  flex: 1;
+  accent-color: var(--accent);
+  padding: 0;
+}
+.countryRange output {
+  min-width: 46px;
+  color: var(--accent);
+  text-align: right;
+}
+.countryGallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.countryGallery button {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.countryGallery button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.countryGallery img {
+  width: 100%;
+  height: 88px;
+  object-fit: cover;
+}
+.countryGallery span {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 9px;
+}
+.countryGallery svg {
+  position: absolute;
+  background: var(--accent);
+  color: var(--bg);
+  right: 6px;
+  top: 6px;
+  border-radius: 50%;
+  padding: 2px;
+}
+.countryActions {
+  border-top: 1px solid var(--line);
+  justify-content: flex-end;
+  padding: 16px 26px;
+}
+.countryActions button[type="submit"] {
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+.countryEditor [role="alert"] {
+  margin: 5px 26px 12px;
+  color: var(--accent);
+}
+.countryEditor .countryBanner .hero.short,
+.countryEditor .countryBanner .coverMap {
+  height: auto;
+  aspect-ratio: var(--banner-ratio, 4 / 1);
+}

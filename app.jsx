@@ -2,7 +2,8 @@ import { readLibrary } from "./loading.js";
 import { vectorGlobe } from "./mapbox.js";
 import { validToken, tokenKey } from "./map-config.js";
 import { steps } from "./palette.js";
-import coverTexture from "./assets/cover.jpg";
+import { CountryIntro, CountryEditor } from "./Country.jsx";
+import { profileFor, readCountry } from "./country.js";
 import React, { useEffect, useRef, useState as state } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -134,8 +135,7 @@ function validate(p, v) {
   }
   if (p === favfile && !Array.isArray(JSON.parse(v)))
     throw Error("Favoris invalides");
-  if (p.startsWith("pays/") && typeof JSON.parse(v) !== "string")
-    throw Error("Présentation invalide");
+  if (p.startsWith("pays/")) readCountry(v);
   if (p.startsWith("geo/")) {
     const g = JSON.parse(v);
     if (
@@ -330,7 +330,9 @@ function App() {
     store.current = data.files;
     update(data.files);
   }
+  const editingCountry = modal === "country-cover" || modal === "country-info";
   async function refresh() {
+    if (current.current.editingCountry) return;
     if (busy.current || current.current.conflict) return;
     if (!local && !navigator.onLine) {
       setSync("offline");
@@ -593,12 +595,22 @@ function App() {
     }));
     endPick();
   }
-  current.current = { onCountry, close, draft, modal, refresh, show, conflict };
+  current.current = {
+    onCountry,
+    close,
+    draft,
+    modal,
+    refresh,
+    show,
+    conflict,
+    editingCountry,
+  };
   useEffect(() => {
     const refresh = () => current.current.refresh();
     const show = (t) => current.current.show(t);
     refresh();
     function keydown(e) {
+      if (current.current.editingCountry) return;
       if (e.key === "Escape") current.current.close();
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -606,7 +618,11 @@ function App() {
       }
     }
     function leave(e) {
-      if (current.current.draft || busy.current) {
+      if (
+        current.current.draft ||
+        current.current.editingCountry ||
+        busy.current
+      ) {
         e.preventDefault();
         e.returnValue = true;
       }
@@ -1016,7 +1032,20 @@ function App() {
       <span>{syncText}</span>
     </span>
   );
-  const countryKey = `pays/${country?.id}.json`;
+  const profile = country
+    ? profileFor(
+        country,
+        cities.find((v) => v.id === country.id && v.cap)?.n,
+        files[`pays/${country.id}.json`],
+      )
+    : null;
+  function editCountry(section) {
+    if (!store.current || busy.current)
+      return notify("Attends la fin du chargement de la bibliothèque.");
+    generation.current++;
+    if (sync === "reading") setSync(failedWrite.current ? "error" : "ok");
+    M(section === "cover" ? "country-cover" : "country-info");
+  }
   const toggle = (k) =>
     L(layers.includes(k) ? layers.filter((v) => v !== k) : [...layers, k]);
   const random = () => open(list[Math.floor(Math.random() * list.length)]);
@@ -1300,64 +1329,20 @@ function App() {
               ) : (
                 <>
                   <small>
-                    {flag(country.id)}{" "}
-                    {cities.find((v) => v.id === country.id && v.cap)?.n ||
-                      country.id}{" "}
-                    · {group.length} fiche{group.length > 1 ? "s" : ""} ·{" "}
+                    {flag(country.id)} {profile.capital || country.id} ·{" "}
+                    {group.length} fiche{group.length > 1 ? "s" : ""} ·{" "}
                     {new Set(group.flatMap((x) => x.periods || [])).size}{" "}
                     période
                     {new Set(group.flatMap((x) => x.periods || [])).size > 1
                       ? "s"
                       : ""}
                   </small>
-                  <h1>{country.n}</h1>
-                  {(!["MX", "US"].includes(country.id) ||
-                    !url(country.id === "MX" ? "N.jpg" : "F.jpg")) && (
-                    <div
-                      className="coverMap"
-                      style={{
-                        backgroundImage: `url(${coverTexture})`,
-                        backgroundPosition: `${(country.x + 180) / 3.6}% ${(90 - country.y) / 1.8}%`,
-                      }}
-                    />
-                  )}
-                  {["MX", "US"].includes(country.id) &&
-                    url(country.id === "MX" ? "N.jpg" : "F.jpg") && (
-                      <img
-                        alt=""
-                        className="hero short"
-                        src={url(country.id === "MX" ? "N.jpg" : "F.jpg")}
-                      />
-                    )}
-                  <details>
-                    <summary>Repères du pays</summary>
-                    <p>
-                      {country.region} · {country.p.toLocaleString("fr")}{" "}
-                      habitants ({country.year}) · Natural Earth
-                    </p>
-                    <p>
-                      {files[countryKey]
-                        ? JSON.parse(files[countryKey])
-                        : country.id === "MX"
-                          ? "Amérique du Nord · 1 964 375 km² · Espagnol et langues autochtones. Indépendant depuis 1821, le Mexique perd une grande partie de ses territoires du Nord en 1848."
-                          : country.id === "US"
-                            ? "Amérique du Nord · 9,83 millions de km² · Anglais. Après l’annexion du Texas en 1845, l’expansion vers le Pacifique accentue les divisions sur l’esclavage."
-                            : ""}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const s = prompt(
-                          "Présentation et sources",
-                          JSON.parse(files[countryKey] || '""'),
-                        );
-                        if (s !== null)
-                          save({ ...files, [countryKey]: JSON.stringify(s) });
-                      }}
-                    >
-                      Compléter la présentation
-                    </button>
-                  </details>
+                  <CountryIntro
+                    country={country}
+                    profile={profile}
+                    url={url}
+                    edit={editCountry}
+                  />
                   {group.length > 0 && (
                     <details>
                       <summary>Repères historiques</summary>
@@ -1499,7 +1484,20 @@ function App() {
           />
         </div>
       )}
-      {modal && !draft && (
+      {editingCountry && country && !conflict && (
+        <CountryEditor
+          country={country}
+          profile={profile}
+          panel={reader}
+          tab={modal === "country-cover" ? "cover" : "info"}
+          notes={notes}
+          files={files}
+          url={url}
+          save={save}
+          dismiss={() => M("")}
+        />
+      )}
+      {modal && !draft && !editingCountry && (
         <div className="overlay">
           <button
             type="button"

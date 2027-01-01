@@ -203,3 +203,41 @@ test("Chargement progressif, fichiers binaires et réponse tronquée", async (t)
     /incomplète/,
   );
 });
+import { profileFor, readCountry, gallery } from "./country.js";
+test("Pays · anciennes présentations et choix explicite de la carte", () => {
+  const c = { id: "MX", p: 100, year: 2020 };
+  const v = profileFor(c, "Mexico", JSON.stringify("Résumé personnel"));
+  assert.equal(v.summary, "Résumé personnel");
+  assert.equal(v.cover, "medias/N.jpg");
+  assert.equal(profileFor({ id: "US" }, "").cover, "medias/F.jpg");
+  const raw = JSON.stringify({ ...v, cover: "", position: 87 });
+  assert.equal(profileFor(c, "Mexico", raw).cover, "");
+  assert.equal(readCountry(raw).position, 87);
+  for (const cover of [
+    "https://exemple.net/photo.jpg",
+    "medias/../secret.png",
+    "medias/doc.pdf",
+  ])
+    assert.throws(() => readCountry(JSON.stringify({ ...v, cover })));
+});
+test("Pays · galerie limitée aux images disponibles dans les fiches associées", () => {
+  const files = {
+    "medias/a.jpg": "image",
+    "medias/b.webp": "image",
+    "medias/c.png": "image",
+    "medias/doc.pdf": "pdf",
+  };
+  const notes = [
+    {
+      countries: ["FR"],
+      title: "Paris",
+      cover: "../medias/a.jpg",
+      body: "![Lyon](../medias/b.webp) ![[a.jpg]] ![[doc.pdf]] ![[missing.jpg]]",
+    },
+    { countries: ["MX"], title: "Mexico", cover: "c.png", body: "" },
+  ];
+  assert.deepEqual(gallery(notes, "FR", files), [
+    ["medias/a.jpg", "Paris"],
+    ["medias/b.webp", "Lyon"],
+  ]);
+});
