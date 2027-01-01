@@ -20,7 +20,7 @@
 .countryBanner .coverMap {
   display: block;
   margin: 0;
-  height: 160px;
+  height: clamp(180px, 28vh, 335px);
   width: 100%;
   border-radius: 13px;
 }
@@ -217,5 +217,5 @@
 .countryEditor .countryBanner .hero.short,
 .countryEditor .countryBanner .coverMap {
   height: auto;
-  aspect-ratio: var(--banner-ratio, 4 / 1);
+  aspect-ratio: var(--banner-ratio, 2 / 1);
 }

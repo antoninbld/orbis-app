@@ -81,6 +81,19 @@ try {
     await banner.locator("img").evaluate((i) => i.style.objectPosition),
     "50% 75%",
   );
+  for (const [width, height] of [
+    [1920, 1200],
+    [1280, 720],
+    [1440, 900],
+  ]) {
+    await p.setViewportSize({ width, height });
+    const box = await banner.boundingBox();
+    const cardHeight = Math.min(355, Math.max(180, height * 0.3));
+    assert.ok(box.height >= cardHeight * 0.92 && box.height <= cardHeight);
+    console.log(width, height, box.width, box.height);
+    if (process.env.SNAP)
+      await banner.screenshot({ path: "/tmp/cover" + height + ".png" });
+  }
   await p.getByText("Repères du pays", { exact: true }).click();
   assert.match(await p.locator("aside").innerText(), /Résumé modifié/);
   await banner.hover();
@@ -89,6 +102,13 @@ try {
   await p.locator("dialog .countryBanner img").waitFor();
   await p.waitForFunction(
     () => !document.querySelector("dialog fieldset").disabled,
+  );
+  const displayed = await banner.boundingBox();
+  const preview = await p.locator("dialog .countryBanner img").boundingBox();
+  assert.ok(
+    Math.abs(
+      displayed.width / displayed.height - preview.width / preview.height,
+    ) < 0.01,
   );
   await p.getByRole("slider").fill("34");
   fail = true;

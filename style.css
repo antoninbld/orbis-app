@@ -484,7 +484,6 @@ li {
   cursor: zoom-in;
 }
 .short {
-  height: 160px;
   cursor: auto;
 }
 details {
@@ -739,7 +738,6 @@ article section {
 }
 .coverMap {
   background-size: 380%;
-  height: 160px;
   border-radius: 12px;
   margin: 12px 0;
 }
