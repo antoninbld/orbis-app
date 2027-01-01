@@ -134,7 +134,7 @@ export function globe(el, canvas, tip, select) {
       q * cos(c) + sin(b) * sin(c),
     ];
   }
-  function pick(e) {
+  function pick(e, withLocation = false) {
     if (!ids) return;
     const x = (e.clientX - w * view.f) / radius(),
       y = (h * 0.5 - e.clientY) / radius(),
@@ -149,7 +149,10 @@ export function globe(el, canvas, tip, select) {
           (Math.floor((((((lon + 180) % 360) + 360) % 360) / 360) * 6144) +
             6144 * Math.floor(((90 - lat) / 180) * 3072))
       ];
-    return countries.find((a) => a.i === i);
+    const picked = countries.find((a) => a.i === i);
+    return withLocation
+      ? [picked, [((((lon + 180) % 360) + 360) % 360) - 180, lat]]
+      : picked;
   }
   function render(now) {
     frame = 0;
@@ -373,8 +376,8 @@ export function globe(el, canvas, tip, select) {
     draw();
   };
   el.onpointerup = (e) => {
-    const a = pick(e);
-    if (drag?.d < 5 && a) select(a);
+    const [a, ll] = pick(e, true) || [];
+    if (drag?.d < 5 && a) select(a, ll);
     drag = null;
     draw();
   };

@@ -305,7 +305,7 @@ export function vectorGlobe(
       map.on("movestart", () => mark(""));
       map.on("click", (e) => {
         const c = countryAt(e.point);
-        if (c) choose(c);
+        if (c) choose(c, e.lngLat.wrap().toArray());
       });
     } catch {
       fail("Impossible de préparer les couches Mapbox.");

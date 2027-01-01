@@ -1,0 +1,394 @@
+.editing[hidden],
+.placing > header,
+.placing > aside,
+.placing > .shade,
+.placing > .controls,
+.placing > .legend,
+.placing > .discovery,
+.placing > .time,
+.placing > .period {
+  display: none !important;
+}
+.placeBox {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  top: 24px;
+  padding: 8px 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 4;
+}
+.placeBox span,
+.subtle {
+  font-size: 12px;
+  color: var(--sub);
+}
+.placeBox svg,
+.placeBox button {
+  color: var(--accent);
+}
+.studio {
+  width: min(96vw, 860px);
+  height: min(94vh, 1120px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 20px 90px #0007;
+  overflow: hidden;
+}
+.studio.split {
+  width: min(96vw, 1660px);
+}
+.studio button,
+.studio input,
+.studio select,
+.studio textarea {
+  font-size: 13px;
+}
+.studio svg {
+  width: 16px;
+  height: 16px;
+}
+.editorHead,
+.bar,
+.tabs,
+.edFoot,
+.chips,
+.histdate,
+.insertBar,
+.coverPick,
+.format {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.editorHead {
+  border-bottom: 1px solid var(--line);
+  padding: 15px 24px;
+  min-height: 74px;
+}
+.editorHead > div {
+  flex: 1;
+  min-width: 0;
+}
+.editorHead strong {
+  display: block;
+  font: 550 19px SerifOrbis;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.editorHead small,
+.proof small {
+  font-size: 10px;
+}
+.studio button[aria-pressed="true"],
+.studio button:hover,
+.studio .chips button {
+  color: var(--accent);
+  background: var(--wash);
+}
+.studio .saveNote,
+.studio .saveNote:hover {
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 650;
+}
+.workbench {
+  display: grid;
+  grid-template-columns: 1fr;
+  min-height: 0;
+  flex: 1;
+}
+.split .workbench {
+  grid-template-columns: 52% 48%;
+}
+.writer,
+.proof {
+  min-width: 0;
+  min-height: 0;
+}
+.writer {
+  display: flex;
+  flex-direction: column;
+}
+.proof {
+  border-left: 1px solid var(--line);
+  background: color-mix(in srgb, var(--wash) 32%, var(--bg));
+  overflow: auto;
+}
+.proofBody {
+  padding: 30px clamp(22px, 3vw, 60px) 100px;
+  max-width: 780px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.proofBody .hero {
+  cursor: default;
+}
+.proof > .bar,
+.tabs {
+  background: var(--bg);
+  min-height: 54px;
+  padding: 7px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.proof > .bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  justify-content: space-between;
+}
+.proof .bar span,
+.edFoot {
+  font-size: 12px;
+  color: var(--sub);
+}
+.edFoot {
+  border-top: 1px solid var(--line);
+  padding: 6px 22px;
+  justify-content: space-between;
+}
+.edFoot button {
+  max-width: 75%;
+  color: var(--accent);
+}
+.tabs button {
+  font-weight: 580;
+}
+.writeArea {
+  overflow: auto;
+  flex: 1;
+  padding: 20px 26px 130px;
+  scroll-padding-top: 95px;
+}
+.writeArea input:not([type="file"]),
+.writeArea textarea {
+  width: 100%;
+}
+.studio .titleField,
+.studio .leadField {
+  background: none;
+  border: none;
+  padding: 6px 0;
+  border-radius: 0;
+}
+.studio .titleField {
+  font: 550 30px SerifOrbis;
+  letter-spacing: -0.7px;
+}
+.studio .leadField {
+  height: 60px;
+  font: 16px/1.5 SerifOrbis;
+  color: var(--sub);
+  resize: vertical;
+}
+.studio .titleField:focus,
+.studio .leadField:focus {
+  outline: none;
+  box-shadow: 0 1px var(--accent);
+}
+.coverPick {
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 12px 0;
+}
+.coverPick > label {
+  position: relative;
+  cursor: pointer;
+  flex: 1;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 13px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.coverPick > label:hover {
+  color: var(--accent);
+}
+.coverPick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.coverPick img {
+  width: 100px;
+  height: 66px;
+  object-fit: cover;
+}
+.studio .ebtn {
+  padding: 6px;
+  color: var(--sub);
+}
+.elabel {
+  display: block;
+  margin: 20px 0 7px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.plan {
+  margin: 14px 0;
+  color: var(--gold);
+}
+.picker {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  position: relative;
+}
+.results {
+  position: relative;
+  max-height: 160px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  margin-top: 5px;
+  border-radius: 10px;
+}
+.results button {
+  width: 100%;
+  justify-content: flex-start;
+}
+.results button:first-child {
+  color: var(--accent);
+  background: var(--wash);
+}
+.chips,
+.insertBar {
+  flex-wrap: wrap;
+}
+.chips:not(:empty) {
+  margin-bottom: 8px;
+}
+.chips button {
+  padding: 6px 10px;
+}
+.histdate > * {
+  min-width: 0;
+  flex: 1;
+}
+.histdate button {
+  white-space: nowrap;
+  background: var(--wash);
+}
+.insertBar {
+  position: sticky;
+  top: -20px;
+  z-index: 1;
+  background: var(--bg);
+  gap: 3px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.insertBar button {
+  padding: 7px 8px;
+  gap: 5px;
+  font-size: 12px;
+}
+.insertBar button:last-child {
+  color: var(--accent);
+  margin-left: auto;
+}
+.piece {
+  border: 1px solid var(--line);
+  padding: 10px 13px 14px;
+  border-radius: 12px;
+  margin: 12px 0;
+  background: var(--wash);
+}
+.piece:focus-within {
+  border-color: var(--accent);
+}
+.piece .bar span,
+.proof .bar span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.piece .bar span {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--sub);
+}
+.piece .bar {
+  margin-bottom: 6px;
+}
+.piece .bar .ebtn:disabled {
+  opacity: 0.2;
+}
+.piece textarea {
+  resize: vertical;
+  font: 17px/1.55 SerifOrbis;
+  height: auto;
+  min-height: 65px;
+}
+.piece input,
+.piece textarea {
+  background: transparent;
+  border: 0;
+  padding: 5px;
+}
+.piece input {
+  font-weight: 600;
+}
+.piece input:focus,
+.piece textarea:focus {
+  outline: none;
+  background: var(--wash);
+}
+.piece img {
+  max-width: 100%;
+  max-height: 235px;
+  display: block;
+  margin: auto;
+}
+.piece.heading input {
+  font: 550 22px SerifOrbis;
+}
+.piece.tip,
+.piece.question {
+  border-left: 3px solid var(--accent);
+}
+.piece.question {
+  border-left-color: #42b5ae;
+}
+.format {
+  gap: 0;
+}
+.rawArea {
+  min-height: 45vh;
+  font: 14px/1.6 monospace !important;
+  resize: vertical;
+}
+.studio [role="alert"] {
+  color: var(--accent);
+}
+@media (max-width: 1050px) {
+  .writeArea {
+    padding: 14px 14px 95px;
+  }
+  .insertBar {
+    top: -14px;
+  }
+  .tabs {
+    gap: 0;
+    padding: 6px;
+  }
+  .tabs button {
+    padding: 8px;
+  }
+  .proofBody h1 {
+    font-size: 32px;
+  }
+  .histdate select {
+    padding: 8px 3px;
+  }
+}

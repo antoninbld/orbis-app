@@ -37,7 +37,6 @@ import {
   MoreHorizontal,
   Clock3,
   PanelRight,
-  Save,
   Eye,
   Menu,
 } from "lucide-react";
@@ -54,11 +53,11 @@ import {
   extract,
   allowed,
   binary,
-  encode,
 } from "./core.ts";
 import { demo } from "./demo";
 import "./style.css";
-import template from "./templates/Orbis-Modele.md?raw";
+import { Editor } from "./Editor.jsx";
+import { slug, splitBlocks } from "./composition.js";
 const codes = countries.map((a) => a.id),
   find = (id) => countries.find((a) => a.id === id),
   clean = (s) =>
@@ -198,7 +197,7 @@ function App() {
     [layers, L] = state([]),
     [status, msg] = state("Chargement…"),
     [draft, D] = state(),
-    [preview, V] = state(false),
+    [placing, place] = state(null),
     [pending, I] = state([]),
     [zoom, Z] = state(),
     [quiz, B] = state([0, false, 0]),
@@ -277,6 +276,13 @@ function App() {
             mine: {
               ...store.current,
               ...current.current.draft.media,
+              ...(current.current.draft.geoChanged
+                ? {
+                    [geo(current.current.draft.id)]: JSON.stringify(
+                      current.current.draft.geography,
+                    ),
+                  }
+                : {}),
               [path(current.current.draft.id)]: pack(
                 current.current.draft.values,
               ),
@@ -337,6 +343,11 @@ function App() {
     }
   }
   function close() {
+    if (placing) {
+      endPick();
+      return;
+    }
+    if (busy.current && draft) return;
     if (zoom) {
       Z(null);
       return;
@@ -419,7 +430,52 @@ function App() {
     if (country && x.countries.includes("MX") && x.countries.includes("US"))
       engine.current?.fly({ x: -99, y: 32, k: 1.75, f: 0.29 });
   }
-  current.current = { choose, close, draft, modal, refresh, show };
+  function startPick(index) {
+    if (!engine.current) {
+      notify("Le globe est indisponible.");
+      return;
+    }
+    const point = draft.geography.features[index]?.geometry.coordinates;
+    const c = find(draft.values.countries[0]);
+    place({ index, previous: engine.current.get() });
+    engine.current.fly(
+      point
+        ? { x: point[0], y: point[1], f: 0.5, k: 4 }
+        : c
+          ? { x: c.x, y: c.y, f: 0.5, k: 2.4 }
+          : { x: -43, y: 24, k: 1, f: 0.5 },
+    );
+  }
+  function endPick() {
+    if (placing) engine.current?.fly(placing.previous);
+    place(null);
+  }
+  function onCountry(c, coordinates) {
+    if (!placing) {
+      choose(c);
+      return;
+    }
+    const list = [...draft.geography.features],
+      i = placing.index ?? list.length;
+    const old = list[i];
+    list[i] = {
+      ...old,
+      type: "Feature",
+      geometry: { type: "Point", coordinates },
+      properties: { type: "lieu", label: c.n, ...old?.properties, id: c.id },
+    };
+    D((d) => ({
+      ...d,
+      geoChanged: true,
+      geography: { ...d.geography, features: list },
+      values: {
+        ...d.values,
+        countries: [...new Set([...d.values.countries, c.id])],
+      },
+    }));
+    endPick();
+  }
+  current.current = { onCountry, close, draft, modal, refresh, show };
   useEffect(() => {
     const refresh = () => current.current.refresh();
     const show = (t) => current.current.show(t);
@@ -447,7 +503,8 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    const select = (c) => current.current.choose(c);
+    const select = (c, coordinates) =>
+      current.current.onCountry(c, coordinates);
     const tip = document.getElementById("tip");
     if (mapActive) {
       mapMessage("Chargement de Mapbox…");
@@ -496,9 +553,13 @@ function App() {
     engine.current?.update({
       counts,
       progress,
-      selected: a?.countries || (country ? [country.id] : []),
+      selected: placing
+        ? draft.values.countries
+        : a?.countries || (country ? [country.id] : []),
       camps: layers.includes("Camps") ? camps : {},
-      layers: features.filter((f) => layers.includes(f.properties.type)),
+      layers: placing
+        ? draft.geography.features
+        : features.filter((f) => layers.includes(f.properties.type)),
     });
   });
   function url(src = "") {
@@ -641,10 +702,11 @@ function App() {
             </Markdown>
           </section>
         ))}
-        {x.related
-          ?.map((id) => notes.find((y) => y.id === id))
-          .filter(Boolean)
-          .map(card)}
+        {!draft &&
+          x.related
+            ?.map((id) => notes.find((y) => y.id === id))
+            .filter(Boolean)
+            .map(card)}
       </article>
     );
   }
@@ -652,33 +714,67 @@ function App() {
     const values = x
       ? { ...x }
       : {
-          ...unpack(template, codes),
+          schema: 1,
           title: "",
           countries: country ? [country.id] : [],
           start: "",
           end: "",
+          summary: "",
+          cover: "",
           periods: [],
           tags: [],
-          summary: "",
+          related: [],
+          body: "",
         };
-    if (!x || copy) values.id = `fiche-${Date.now()}`;
     if (copy) values.title += " (copie)";
+    const isNew = !x || copy;
+    if (isNew) values.id = slug(values.title, new Set(notes.map((n) => n.id)));
+    const geometry = x && files[geo(x.id)];
     D({
       id: values.id,
       values,
-      media:
-        copy && files[geo(x.id)] ? { [geo(values.id)]: files[geo(x.id)] } : {},
+      isNew,
+      blocks: splitBlocks(values.body),
+      media: {},
+      geography: geometry
+        ? JSON.parse(geometry)
+        : { type: "FeatureCollection", features: [] },
+      geoChanged: !!(copy && geometry),
     });
-    V(false);
     M("Édition");
+  }
+  function updateDraft(fn) {
+    D((d) => {
+      if (!d) return d;
+      const next = fn(d);
+      if (!next.isNew) return next;
+      const id = slug(next.values.title, new Set(notes.map((n) => n.id)));
+      return { ...next, id, values: { ...next.values, id } };
+    });
   }
   async function commit() {
     try {
       const x = unpack(pack(draft.values), codes);
-      if (await save({ ...files, ...draft.media, [path(x.id)]: pack(x) })) {
+      if (draft.isNew && files[path(x.id)])
+        throw Error("Identifiant déjà utilisé. Modifie le titre.");
+      const noteText = pack(x);
+      const next = { ...files, [path(x.id)]: noteText };
+      for (const [p, data] of Object.entries(draft.media))
+        if (noteText.includes(p)) next[p] = data;
+      if (draft.geoChanged) {
+        if (draft.geography.features.length)
+          next[geo(x.id)] = JSON.stringify(draft.geography, null, 2);
+        else delete next[geo(x.id)];
+      }
+      if (await save(next)) {
         D(null);
         M("");
         if (!note || note !== x.id) open(x);
+        else if (!x.countries.includes(country.id)) {
+          const c = find(x.countries[0]);
+          C(c);
+          engine.current?.fly({ x: c.x, y: c.y, k: 2.22, f: 0.29 });
+        }
       }
     } catch (e) {
       notify(e.message);
@@ -710,18 +806,6 @@ function App() {
     I(arr.map((r) => ({ ...r, key: crypto.randomUUID() })));
     M("Import");
     e.target.value = "";
-  }
-  function insert(before, after = "") {
-    const t = document.querySelector("textarea");
-    const { selectionStart: l, selectionEnd: r, value: s } = t;
-    patch("body", s.slice(0, l) + before + s.slice(l, r) + after + s.slice(r));
-    requestAnimationFrame(() => {
-      t.focus();
-      t.setSelectionRange(l + before.length, r + before.length);
-    });
-  }
-  function patch(k, v) {
-    D((d) => ({ ...d, values: { ...d.values, [k]: v } }));
   }
   const entries = [
     ["Bibliothèque", Library],
@@ -778,7 +862,9 @@ function App() {
     L(layers.includes(k) ? layers.filter((v) => v !== k) : [...layers, k]);
   const random = () => open(list[Math.floor(Math.random() * list.length)]);
   return (
-    <main className={light ? "light" : ""}>
+    <main
+      className={[light ? "light" : "", placing ? "placing" : ""].join(" ")}
+    >
       <Stars />
       {mapActive ? (
         <div id="vector-map" className={country ? "withPanel" : ""} />
@@ -1207,7 +1293,38 @@ function App() {
         accept=".zip,.md,.geojson"
         onChange={imports}
       />
-      {modal && (
+      {placing && (
+        <div className="placeBox glass">
+          <MapPin />
+          <strong>Clique sur le lieu à repérer</strong>
+          <span>Molette pour zoomer · glisser pour tourner</span>
+          <button type="button" onClick={endPick}>
+            Annuler
+          </button>
+        </div>
+      )}
+      {draft && (
+        <div className="overlay editing" hidden={!!placing}>
+          <Editor
+            {...{
+              draft,
+              notes,
+              countries,
+              flag,
+              commit,
+              close,
+              body,
+              url,
+              dates,
+              startPick,
+              notify,
+              local,
+            }}
+            setDraft={updateDraft}
+          />
+        </div>
+      )}
+      {modal && !draft && (
         <div className="overlay">
           <button
             type="button"
@@ -1215,11 +1332,7 @@ function App() {
             aria-label="Retour"
             onClick={close}
           />
-          <div
-            className={`dialog glass ${draft ? "edit" : ""}`}
-            role="dialog"
-            aria-modal="true"
-          >
+          <div className="dialog glass" role="dialog" aria-modal="true">
             <div className="row">
               <h2>{modal}</h2>
               <Icon i={X} t="Fermer la fenêtre" action={close} />
@@ -1543,116 +1656,6 @@ function App() {
                   </button>
                 </>
               ))}
-            {draft && (
-              <>
-                <div className="wrap">
-                  <button type="button" onClick={() => V(!preview)}>
-                    {preview ? "Modifier" : "Aperçu"}
-                  </button>
-                  <button type="button" className="active" onClick={commit}>
-                    <Save />
-                    Enregistrer
-                  </button>
-                </div>
-                {preview ? (
-                  body(draft.values)
-                ) : (
-                  <>
-                    <div className="fields">
-                      {Object.entries({
-                        title: "Titre",
-                        countries: "Pays · codes ISO séparés par des virgules",
-                        start: "Début · AAAA-MM-JJ ou année",
-                        end: "Fin",
-                        summary: "Description",
-                        cover: "Couverture",
-                        periods: "Périodes",
-                        tags: "Mots-clés",
-                        related: "Fiches liées · identifiants",
-                      }).map(([k, l]) => (
-                        <label key={k}>
-                          {l}
-                          <input
-                            value={
-                              Array.isArray(draft.values[k])
-                                ? draft.values[k].join(",")
-                                : draft.values[k] || ""
-                            }
-                            onChange={(e) =>
-                              patch(
-                                k,
-                                [
-                                  "countries",
-                                  "tags",
-                                  "periods",
-                                  "related",
-                                ].includes(k)
-                                  ? e.target.value
-                                      .split(",")
-                                      .map((s) =>
-                                        k === "countries"
-                                          ? s.trim().toUpperCase()
-                                          : s.trim(),
-                                      )
-                                  : e.target.value,
-                              )
-                            }
-                          />
-                        </label>
-                      ))}
-                    </div>
-                    <div className="wrap">
-                      {[
-                        ["Titre", "## "],
-                        ["Gras", "**", "**"],
-                        ["Italique", "*", "*"],
-                        ["Lien", "[", "](https://)"],
-                        ["Question", "> [!question]- ", "\n> Réponse"],
-                      ].map(([l, b, c]) => (
-                        <button
-                          type="button"
-                          key={l}
-                          onClick={() => insert(b, c)}
-                        >
-                          {l}
-                        </button>
-                      ))}
-                      <label className="file">
-                        + Média
-                        <input
-                          hidden
-                          type="file"
-                          accept=".jpg,.jpeg,.png,.webp,.pdf"
-                          onChange={async (e) => {
-                            const f = e.target.files[0];
-                            if (!f || f.size > 8000000)
-                              return notify("Limite 8 Mo");
-                            const p =
-                              "medias/" +
-                              Date.now() +
-                              "-" +
-                              f.name.replace(/[^\w.-]/g, "_").toLowerCase();
-                            const data = encode(
-                              new Uint8Array(await f.arrayBuffer()),
-                            );
-                            D((d) => ({
-                              ...d,
-                              media: { ...d.media, [p]: data },
-                            }));
-                            insert(`![](../${p})`);
-                          }}
-                        />
-                      </label>
-                    </div>
-                    <textarea
-                      value={draft.values.body}
-                      onChange={(e) => patch("body", e.target.value)}
-                    />
-                    <small>{draft.id}</small>
-                  </>
-                )}
-              </>
-            )}
             {modal === "Import" && (
               <>
                 {pending.map((r) => (

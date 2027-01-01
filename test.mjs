@@ -117,3 +117,19 @@ test("Mapbox · filtrage des jetons et couleurs de sélection", async () => {
   assert.equal(mapColor("MX", { ...p, progress: false }, steps), null);
   assert.equal(mapColor("MX", { ...p, selected: ["MX"] }, steps), "#ff9d30");
 });
+import { splitBlocks, markdown, slug, dateIssue } from "./composition.js";
+test("Blocs et Markdown sans perte", () => {
+  for (const md of [
+    readFileSync("templates/Orbis-Modele.md", "utf8"),
+    "## Début\n\n\n> [!tip] Détail\n> Une ligne\n> et une autre\n\n> [!question]- Quand ?\n> En 1845\n\n![Texas](../medias/texas.jpg)\n\n> Citation\n\n[[fiche|titre]]\n",
+    "~~~\n\n## code\n~~~",
+  ])
+    assert.equal(markdown(splitBlocks(md)), md);
+});
+test("Identifiants et ordre des dates historiques", () => {
+  assert.equal(slug("L’été", new Set(["l-ete"])), "l-ete-2");
+  assert.equal(dateIssue("-44", "-43"), "");
+  assert.ok(dateIssue("-43", "-44"));
+  assert.ok(dateIssue("1900-02-29"));
+  assert.equal(dateIssue("1845-12-29", "1845"), "");
+});

@@ -66,9 +66,14 @@ await click("Réinitialiser");
 await icon("Fermer la frise");
 await click("Bibliothèque");
 await click("Créer");
-await p.locator(".fields input").nth(0).fill("Épreuve");
-await p.locator(".fields input").nth(1).fill("FR");
-await p.fill("textarea", "## Essai\n\nUne note française");
+await p.getByLabel("Titre de la fiche").fill("Épreuve");
+await click("Markdown");
+await p
+  .getByLabel("Markdown", { exact: true })
+  .fill("## Essai\n\nUne note française");
+await click("Repères");
+await p.getByLabel("Pays", { exact: true }).fill("France");
+await p.getByLabel("Pays", { exact: true }).press("Enter");
 await click("Enregistrer");
 await wait();
 console.log("saved", await p.locator("h1").innerText());
@@ -84,23 +89,21 @@ await click("Quiz");
 await click("Révéler la réponse");
 await click("Acquis");
 await esc();
-await p
-  .locator("input[multiple]")
-  .setInputFiles(
-    ["one", "two", "bad"].map((name) => ({
-      name: name + ".md",
-      mimeType: "text/markdown",
-      buffer: Buffer.from(
-        name === "bad"
-          ? "invalide"
-          : "---\nid: " +
-              name +
-              "\ntitle: " +
-              name +
-              "\ncountries: [FR]\n---\nTest",
-      ),
-    })),
-  );
+await p.locator("input[multiple]").setInputFiles(
+  ["one", "two", "bad"].map((name) => ({
+    name: name + ".md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from(
+      name === "bad"
+        ? "invalide"
+        : "---\nid: " +
+            name +
+            "\ntitle: " +
+            name +
+            "\ncountries: [FR]\n---\nTest",
+    ),
+  })),
+);
 await wait();
 console.log("import", await p.locator(".dialog").innerText());
 await click("Confirmer l’import");

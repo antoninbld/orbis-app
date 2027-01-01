@@ -30,6 +30,17 @@ Le HTML local et le serveur de développement utilisent IndexedDB dans le naviga
 
 **Sauvegarde.** Menu → Exporter la bibliothèque. Conserver le ZIP en dehors du navigateur avant chaque changement de machine ou mise à jour. Pour restaurer, Menu → Importer → choisir le ZIP. Les collisions sont ignorées par défaut. Choisir Remplacer pour les fichiers souhaités. Les fiches absentes de l’archive restent en place. Ne charger que des archives de confiance, au maximum 24 Mo décompressés et 8 Mo par élément. Les images et PDF restent dans medias/ et ne sont pas supprimés avec une fiche.
 
+## Créer sa première fiche
+
+1. Dans **Bibliothèque**, choisir **Créer**. Depuis un pays, la création présélectionne ce pays.
+2. Dans **Rédaction**, donner un titre à la fiche. Ajouter une description et une couverture si souhaité. Pour démarrer avec quatre sections modifiables, cliquer sur **Insérer un plan historique** avant de saisir le corps du texte.
+3. Dans **Repères**, rechercher un ou plusieurs pays par leur nom. Sélectionner une suggestion ou appuyer sur Entrée. L’année suffit pour une date approximative. Les périodes, mots-clés et fiches liées sont facultatifs.
+4. Dans **Rédaction**, ajouter des blocs et les déplacer avec les flèches. Le bouton **Markdown** affiche le texte source. Un bloc **Question** alimente le quiz.
+5. Pour ajouter un point, ouvrir **Lieux**, choisir **Placer un lieu**, cliquer sur le globe puis nommer le repère.
+6. Cliquer sur **Enregistrer** ou utiliser Ctrl + S. Pour corriger une fiche, ouvrir la fiche et choisir le crayon **Modifier**. Son identifiant reste stable après un changement de titre.
+
+Sur GitHub Pages, sauvegarder régulièrement la bibliothèque avec le menu d’export. La synchronisation privée décrite plus bas nécessite un hébergement distinct.
+
 ## Sources et exécution
 
 Le dossier extrait contient les sources. Ouvrir PowerShell dans ce dossier avec Node.js 24 et npm installés.
