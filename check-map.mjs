@@ -92,6 +92,19 @@ try {
       name === "Progression" ? 16 : 0,
     );
     assert.ok(await surface.evaluate((el) => el.isConnected));
+    if (name === "Progression") {
+      const sample = () =>
+        p.screenshot({ clip: { x: 660, y: 385, width: 30, height: 30 } });
+      await p.waitForTimeout(600);
+      const before = await sample();
+      await p.mouse.move(700, 400);
+      await p.getByText("Mexique · 3 fiches").waitFor();
+      await p.waitForTimeout(600);
+      assert.ok(
+        before.equals(await sample()),
+        "Le survol a modifié la teinte du Mexique",
+      );
+    }
     if (process.env.SNAP)
       await p.screenshot({ path: "/tmp/" + process.env.SNAP + name + ".png" });
   }

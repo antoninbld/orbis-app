@@ -1,6 +1,6 @@
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
-import { marker, steps } from "./palette.js";
+import { hoverStyle, marker, steps } from "./palette.js";
 import { mapColor, validToken } from "./map-config.js";
 
 const iso = ["get", "iso_3166_1"];
@@ -127,6 +127,7 @@ export function vectorGlobe(
       map
         .getSource("orbis-notes")
         .setData({ type: "FeatureCollection", features: dots });
+      if (hover && lastMode === props.mode) updateHover();
       lastPaint = key;
     }
     if (lastMode !== props.mode) {
@@ -183,13 +184,16 @@ export function vectorGlobe(
     if (id) label();
   }
   function updateHover() {
-    const filter = [
+    const style = hoverStyle(props.mode, props.counts?.[hover]);
+    const filter = (target) => [
       "all",
       worldview,
-      ["==", iso, props.mode === "Exploration" ? "" : hover],
+      ["==", iso, style === target ? hover : ""],
     ];
     for (const layer of ["atlas-hover", "atlas-edge"])
-      map.setFilter(layer, filter);
+      map.setFilter(layer, filter("turquoise"));
+    for (const layer of ["atlas-border", "atlas-highlight"])
+      map.setFilter(layer, filter("outline"));
   }
   function countryAt(point) {
     const id = map.queryRenderedFeatures(point, { layers: ["atlas-fill"] })[0]
@@ -307,6 +311,23 @@ export function vectorGlobe(
           "line-opacity": 0.98,
         },
       });
+      for (const [id, color, width] of [
+        ["atlas-border", "#64152c", 4],
+        ["atlas-highlight", "#fff2df", 1.5],
+      ]) {
+        map.addLayer({
+          ...boundary,
+          id,
+          type: "line",
+          filter: inactive,
+          layout: { "line-join": "round" },
+          paint: {
+            "line-color": color,
+            "line-width": width,
+            "line-opacity": 0.96,
+          },
+        });
+      }
       map.addSource("orbis-events", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },

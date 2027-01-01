@@ -250,3 +250,13 @@ test("Pays · galerie limitée aux images disponibles dans les fiches associées
     ["medias/b.webp", "Lyon"],
   ]);
 });
+
+test("Survol du globe selon les fiches de la période active", async () => {
+  const { hoverStyle, steps } = await import("./palette.js");
+  for (const { min } of steps)
+    assert.equal(hoverStyle("Progression", min), "outline");
+  assert.equal(hoverStyle("Progression", 0), "turquoise");
+  assert.equal(hoverStyle("Progression"), "turquoise");
+  assert.equal(hoverStyle("Exploration", 2), "none");
+  assert.equal(hoverStyle("Connaissances", 3), "turquoise");
+});

@@ -42,3 +42,8 @@ export function progression(n) {
     255,
   ];
 }
+
+export function hoverStyle(mode, count = 0) {
+  if (mode === "Exploration") return "none";
+  return mode === "Progression" && count > 0 ? "outline" : "turquoise";
+}

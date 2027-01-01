@@ -1,4 +1,4 @@
-import { marker, progression } from "./palette.js";
+import { hoverStyle, marker, progression } from "./palette.js";
 import {
   WebGLRenderer,
   OrthographicCamera,
@@ -21,6 +21,7 @@ const shader = `
 uniform sampler2D earth,mask,palette;
 uniform vec2 size,center,angle;
 uniform float radius, hovered;
+uniform bool outline;
 float land(vec2 uv){return texture2D(mask,uv).r;}
 void main(){
  vec2 p=(gl_FragCoord.xy-center)/radius;
@@ -44,7 +45,12 @@ void main(){
    if(tint.a==1.)col=mix(col,tint.rgb,.46);
    if(land(uv+dx)!=id || land(uv-dx)!=id || land(uv+dy)!=id || land(uv-dy)!=id) col=tint.rgb;
  }else col=mix(col,tint.rgb,tint.a);
- if(focus){
+ if(focus && outline){
+   if(land(uv+dx*1.8)!=id || land(uv-dx*1.8)!=id || land(uv+dy*1.8)!=id || land(uv-dy*1.8)!=id)
+     col=vec3(.39,.08,.17);
+   if(land(uv+dx*.7)!=id || land(uv-dx*.7)!=id || land(uv+dy*.7)!=id || land(uv-dy*.7)!=id)
+     col=vec3(1.,.95,.87);
+ }else if(focus){
    col=mix(col,vec3(.0,.89,.83)*(.75+.32*relief),.86);
    if(land(uv+dx)!=id || land(uv-dx)!=id || land(uv+dy)!=id || land(uv-dy)!=id)
      col=vec3(.63,1.,.98);
@@ -116,6 +122,7 @@ export function globe(el, canvas, tip, select, progress, failure) {
     angle: { value: [0, 0] },
     radius: { value: 1 },
     hovered: { value: -1 },
+    outline: { value: false },
     center: { value: [0, 0] },
   };
   const m = new ShaderMaterial({
@@ -222,7 +229,9 @@ export function globe(el, canvas, tip, select, progress, failure) {
       const count = props.counts?.[hover.id] || 0;
       tip.textContent = `${hover.n} · ${count} fiche${count > 1 ? "s" : ""}`;
     }
-    u.hovered.value = props.mode === "Exploration" ? -1 : (hover?.i ?? -1);
+    const style = hoverStyle(props.mode, props.counts?.[hover?.id]);
+    u.hovered.value = style === "none" ? -1 : (hover?.i ?? -1);
+    u.outline.value = style === "outline";
     palette.needsUpdate = true;
     u.radius.value = r * dpr;
     u.angle.value = [view.x * rad, view.y * rad];
