@@ -369,6 +369,8 @@ export function Editor({
   startPick,
   notify,
   local,
+  syncLabel,
+  sync,
 }) {
   const { values: v, blocks, geography: g } = draft;
   const [tab, go] = useState("Rédaction"),
@@ -847,7 +849,13 @@ export function Editor({
             )}
           </div>
           <div className="edFoot">
-            <span>{local ? "Stockage local" : "Dépôt privé"}</span>
+            <span>
+              {local
+                ? "Stockage local"
+                : sync === "ok"
+                  ? "Brouillon · non enregistré"
+                  : syncLabel}
+            </span>
             <button
               type="button"
               onClick={() => go(tab === "Repères" ? "Rédaction" : "Repères")}

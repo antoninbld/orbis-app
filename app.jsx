@@ -6,6 +6,11 @@ import React, { useEffect, useRef, useState as state } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Search,
+  Cloud,
+  CloudCheck,
+  CloudOff,
+  CloudAlert,
+  RefreshCw,
   Library,
   Expand,
   Sun,
@@ -163,24 +168,75 @@ function validate(p, v) {
   }
 }
 function App() {
-  const [token, changeToken] = state(() =>
+  const [cloudToken, setCloudToken] = state(local ? "" : null);
+  const preference = "orbis.mapbox.mode";
+  const [mode, setMode] = state(
+    local ? "browser" : localStorage[preference] || "auto",
+  );
+  const [browserToken, changeToken] = state(() =>
     validToken(localStorage[tokenKey]) ? localStorage[tokenKey] : "",
   );
+  const fromCloud = mode === "auto" && !!cloudToken;
+  const token = mode === "off" ? "" : fromCloud ? cloudToken : browserToken;
+  useEffect(() => {
+    if (local) return;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
+    fetch("/api/mapbox", {
+      cache: "no-store",
+      redirect: "error",
+      signal: controller.signal,
+    })
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((data) => setCloudToken(validToken(data.token) ? data.token : ""))
+      .catch(() => setCloudToken(""))
+      .finally(() => clearTimeout(timeout));
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, []);
   const [mapStatus, mapMessage] = state("");
   const [mapError, mapFailed] = state("");
   const tokenInput = useRef();
   const mapActive = !!token && !mapError;
-  function changeMap(value) {
+  function changeMap(value, automatic = false) {
     const t = value.trim();
     if (t && !validToken(t)) {
       notify("Utilise un jeton public Mapbox commençant par pk.");
       return;
+    }
+    if (!local) {
+      const choice = automatic ? "auto" : t ? "browser" : "off";
+      localStorage.setItem(preference, choice);
+      setMode(choice);
     }
     if (t) localStorage.setItem(tokenKey, t);
     else localStorage.removeItem(tokenKey);
     world();
     mapFailed("");
     changeToken(t);
+  }
+  const [sync, setSync] = state("reading"),
+    [last, setLast] = state(null),
+    [problem, report] = state("");
+  const generation = useRef(0),
+    failedWrite = useRef(false);
+  function confirmed() {
+    if (local) return;
+    failedWrite.current = false;
+    report("");
+    setLast(new Date());
+    setSync(navigator.onLine ? "ok" : "offline");
+  }
+  function failed(e, write = false) {
+    if (local) return;
+    failedWrite.current ||= write;
+    report(
+      (write ? "Enregistrement non confirmé. " : "Lecture impossible. ") +
+        (e.message === "403" ? "Reconnecte-toi à Cloudflare." : e.message),
+    );
+    setSync(navigator.onLine ? "error" : "offline");
   }
   const [files, update] = state({}),
     [light, theme] = state(localStorage.theme === "light"),
@@ -264,13 +320,21 @@ function App() {
     update(data.files);
   }
   async function refresh() {
-    if (busy.current) return;
+    if (busy.current || current.current.conflict) return;
+    if (!local && !navigator.onLine) {
+      setSync("offline");
+      return;
+    }
+    const attempt = ++generation.current;
+    if (!local) setSync("reading");
     try {
       const data = local
         ? { files: (await get(key)) || demo(), rev: 1 }
         : await request();
+      if (attempt !== generation.current) return;
       if (!store.current || revision.current !== data.rev) {
         if (store.current && current.current.draft) {
+          setSync("conflict");
           K({
             remote: data,
             mine: {
@@ -292,8 +356,12 @@ function App() {
         }
         install(data);
       }
+      if (failedWrite.current) setSync("error");
+      else confirmed();
       msg("");
     } catch (e) {
+      if (attempt !== generation.current) return;
+      failed(e);
       msg(`Lecture impossible · ${e.message}`);
     }
   }
@@ -305,13 +373,23 @@ function App() {
         body: body && JSON.stringify(body),
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
+        signal: AbortSignal.timeout(60000),
+        redirect: "error",
       },
     );
     if (!res.ok) throw Error(String(res.status));
-    return res.json();
+    const data = await res.json();
+    if (!data.rev) throw Error("Réponse GitHub incomplète");
+    return data;
   }
   async function save(next) {
-    if (busy.current || !store.current) return false;
+    if (busy.current || current.current.conflict) return false;
+    if (!store.current || files !== store.current) {
+      notify("Recharge la bibliothèque avant d’enregistrer.");
+      return false;
+    }
+    generation.current++;
+    if (!local) setSync("writing");
     busy.current = true;
     msg("En attente…");
     try {
@@ -329,14 +407,17 @@ function App() {
         } catch (e) {
           if (e.message !== "409") throw e;
           K({ remote: await request(), mine: next });
+          setSync("conflict");
           msg("Conflit");
           return false;
         }
       }
+      confirmed();
       notify("Enregistré");
       return true;
     } catch (e) {
-      notify(`Erreur · ${e.message}`);
+      failed(e, true);
+      notify(`Échec de l’enregistrement · ${e.message}`);
       return false;
     } finally {
       busy.current = false;
@@ -475,7 +556,7 @@ function App() {
     }));
     endPick();
   }
-  current.current = { onCountry, close, draft, modal, refresh, show };
+  current.current = { onCountry, close, draft, modal, refresh, show, conflict };
   useEffect(() => {
     const refresh = () => current.current.refresh();
     const show = (t) => current.current.show(t);
@@ -495,14 +576,22 @@ function App() {
     }
     document.addEventListener("keydown", keydown);
     window.addEventListener("beforeunload", leave);
-    if (!local) window.addEventListener("focus", refresh);
+    const offline = () => setSync("offline");
+    if (!local) {
+      window.addEventListener("focus", refresh);
+      window.addEventListener("offline", offline);
+      window.addEventListener("online", refresh);
+    }
     return () => {
       document.removeEventListener("keydown", keydown);
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", refresh);
       window.removeEventListener("beforeunload", leave);
     };
   }, []);
   useEffect(() => {
+    if (cloudToken === null) return;
     const select = (c, coordinates) =>
       current.current.onCountry(c, coordinates);
     const tip = document.getElementById("tip");
@@ -548,7 +637,7 @@ function App() {
       engine.current = undefined;
       tip.hidden = true;
     };
-  }, [token, mapActive]);
+  }, [token, mapActive, cloudToken]);
   useEffect(() => {
     engine.current?.update({
       counts,
@@ -857,6 +946,27 @@ function App() {
           Number(clean(a.n).startsWith(clean(q))) ||
         a.n.localeCompare(b.n, "fr"),
     );
+  const [syncText, SyncIcon] = {
+    ok: ["Synchronisé", CloudCheck],
+    reading: ["Vérification…", RefreshCw],
+    writing: ["Envoi…", RefreshCw],
+    offline: ["Hors connexion", CloudOff],
+    error: ["Erreur de synchronisation", CloudAlert],
+    conflict: ["Conflit", CloudAlert],
+  }[sync] || ["GitHub", Cloud];
+  const stamp = last?.toLocaleString("fr-FR");
+  const syncTitle =
+    syncText +
+    " · " +
+    (stamp
+      ? `Dernière synchronisation réussie le ${stamp}`
+      : "Aucune synchronisation confirmée dans cette session");
+  const syncLabel = (
+    <span className={`syncLabel ${sync}`} title={syncTitle} role="status">
+      <SyncIcon />
+      <span>{syncText}</span>
+    </span>
+  );
   const countryKey = `pays/${country?.id}.json`;
   const toggle = (k) =>
     L(layers.includes(k) ? layers.filter((v) => v !== k) : [...layers, k]);
@@ -876,23 +986,35 @@ function App() {
       )}
       <span id="tip" hidden />
       <header className={country ? "compact" : ""}>
-        <button type="button" className="logo" onClick={world}>
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 42 42"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.25"
-          >
-            <circle cx="21" cy="21" r="18" />
-            <g transform="rotate(28 21 21)">
-              <ellipse cx="21" cy="21" rx="9" ry="18" />
-              <ellipse cx="21" cy="21" rx="21" ry="7" />
-              <path d="M21 3V39" />
-            </g>
-          </svg>
-          Orbis
-        </button>
+        <div className="brandRow">
+          <button type="button" className="logo" onClick={world}>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 42 42"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.25"
+            >
+              <circle cx="21" cy="21" r="18" />
+              <g transform="rotate(28 21 21)">
+                <ellipse cx="21" cy="21" rx="9" ry="18" />
+                <ellipse cx="21" cy="21" rx="21" ry="7" />
+                <path d="M21 3V39" />
+              </g>
+            </svg>
+            Orbis
+          </button>
+          {!local && (
+            <button
+              type="button"
+              aria-label="Synchronisation GitHub"
+              className="glass syncButton"
+              onClick={() => show("Synchronisation GitHub")}
+            >
+              {syncLabel}
+            </button>
+          )}
+        </div>
         <button
           type="button"
           className="search glass"
@@ -1319,6 +1441,8 @@ function App() {
               startPick,
               notify,
               local,
+              syncLabel,
+              sync,
             }}
             setDraft={updateDraft}
           />
@@ -1337,6 +1461,41 @@ function App() {
               <h2>{modal}</h2>
               <Icon i={X} t="Fermer la fenêtre" action={close} />
             </div>
+            {modal === "Synchronisation GitHub" && (
+              <div className="syncDetails">
+                {syncLabel}
+                <p>
+                  {stamp
+                    ? `Dernière synchronisation réussie le ${stamp}`
+                    : "Aucune synchronisation confirmée dans cette session."}
+                </p>
+                <p>
+                  {notes.length} fiche{notes.length === 1 ? "" : "s"} · Dépôt
+                  privé orbis-histoire
+                </p>
+                {sync === "offline" && (
+                  <p>
+                    Garde cet onglet ouvert. Au retour du réseau, vérifie tes
+                    modifications et enregistre à nouveau ton brouillon.
+                  </p>
+                )}
+                {problem && <p role="alert">{problem}</p>}
+                {failedWrite.current && (
+                  <p>
+                    Vérifie la fiche sur GitHub puis renouvelle l’enregistrement
+                    si nécessaire.
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="active"
+                  disabled={["reading", "writing", "offline"].includes(sync)}
+                  onClick={refresh}
+                >
+                  Vérifier maintenant
+                </button>
+              </div>
+            )}
             {modal === "Cartographie" && (
               <div className="mapSettings">
                 <small>Globe 3D · Mapbox Standard</small>
@@ -1350,7 +1509,13 @@ function App() {
                     {mapError} Le globe local reste disponible.
                   </p>
                 )}
-                {mapActive && <p>Mapbox activé sur ce navigateur.</p>}
+                {mapActive && (
+                  <p>
+                    {fromCloud
+                      ? "Mapbox activé via Cloudflare."
+                      : "Mapbox activé sur ce navigateur."}
+                  </p>
+                )}
                 <p>
                   <a
                     href="https://console.mapbox.com/account/access-tokens/"
@@ -1395,19 +1560,32 @@ function App() {
                       Activer Mapbox
                     </button>
                     {mapError && (
-                      <button type="button" onClick={() => changeMap(token)}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          mapFailed("");
+                          world();
+                        }}
+                      >
                         Réessayer
+                      </button>
+                    )}
+                    {cloudToken && !fromCloud && (
+                      <button type="button" onClick={() => changeMap("", true)}>
+                        Utiliser le jeton Cloudflare
                       </button>
                     )}
                     {token && (
                       <button type="button" onClick={() => changeMap("")}>
-                        Effacer le jeton et revenir au globe local
+                        {fromCloud
+                          ? "Revenir au globe local sur cet appareil"
+                          : "Effacer le jeton et revenir au globe local"}
                       </button>
                     )}
                   </div>
                 </form>
                 <p>
-                  Le jeton public reste enregistré dans ce navigateur et
+                  Un jeton saisi ici reste dans ce navigateur. Le jeton actif
                   accompagne les requêtes à Mapbox. Les chargements sont
                   comptabilisés sur ton compte Mapbox. Tes fiches ne sont pas
                   publiées. N’utilise jamais de jeton secret.
@@ -1728,6 +1906,7 @@ function App() {
               onClick={() => {
                 download("brouillon.zip", archive(conflict.mine));
                 install(conflict.remote);
+                confirmed();
                 K(null);
                 D(null);
                 world();

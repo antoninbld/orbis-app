@@ -88,6 +88,27 @@ test("Identité signée mais non autorisée", async (t) => {
     headers: { "Cf-Access-Jwt-Assertion": token },
   });
   assert.equal((await worker.fetch(req, config)).status, 403);
+  const own = await new SignJWT({ email: config.EMAIL })
+    .setProtectedHeader({ alg: "RS256" })
+    .setIssuer(config.ISSUER)
+    .setAudience(config.AUD)
+    .setExpirationTime("1m")
+    .sign(privateKey);
+  const mapRequest = (jwt) =>
+    new Request("https://orbis.local/api/mapbox", {
+      headers: { "Cf-Access-Jwt-Assertion": jwt },
+    });
+  assert.equal((await worker.fetch(mapRequest(token), config)).status, 403);
+  for (const value of [undefined, "sk.fake.key", "pk.test.test"]) {
+    const res = await worker.fetch(mapRequest(own), {
+      ...config,
+      MAPBOX_TOKEN: value,
+    });
+    assert.match(res.headers.get("cache-control"), /no-store/);
+    assert.deepEqual(await res.json(), {
+      token: value === "pk.test.test" ? value : "",
+    });
+  }
 });
 
 test("Couleurs de progression et seuils de la légende", async () => {
@@ -132,4 +153,11 @@ test("Identifiants et ordre des dates historiques", () => {
   assert.ok(dateIssue("-43", "-44"));
   assert.ok(dateIssue("1900-02-29"));
   assert.equal(dateIssue("1845-12-29", "1845"), "");
+});
+test("Configuration Mapbox réservée au propriétaire et sans secret GitHub", async () => {
+  const req = new Request("https://orbis.local/api/mapbox");
+  assert.equal(
+    (await worker.fetch(req, { MAPBOX_TOKEN: "pk.exemple.public" })).status,
+    403,
+  );
 });

@@ -6,7 +6,17 @@
 
 La version autonome de ce dossier est un instantané. Après une modification du code, exécuter `npm run build` puis copier `dist/index.html` dans `distribution/Orbis.html` pour la mettre à jour.
 
-## Carte Mapbox
+## Carte Mapbox sur le Worker privé
+
+Dans les paramètres de production du Worker, ajouter le secret facultatif `MAPBOX_TOKEN` et déployer. Utiliser uniquement un jeton public Mapbox dédié (`pk.`) autorisé pour l’adresse HTTPS du Worker. Au chargement, le navigateur authentifié interroge `/api/mapbox` sans mise en cache. Ce jeton reste visible dans les requêtes Mapbox du navigateur. Il est absent des fiches et des exports. Ne jamais utiliser un jeton secret Mapbox ou le jeton GitHub dans ce champ.
+
+Par défaut le jeton Cloudflare est prioritaire. S’il est absent ou mal formé, Orbis reprend le jeton local éventuel. Le menu Cartographie permet de choisir un autre jeton pour le navigateur, de revenir au globe local ou de réactiver le jeton Cloudflare.
+
+## Synchronisation GitHub
+
+Sur la version privée, cliquer sur l’indicateur à côté du logo pour afficher la date et l’heure du dernier échange réussi de la session et vérifier la bibliothèque. Vérification automatique à l’ouverture, au retour au premier plan et à la reconnexion. L’éditeur signale un brouillon tant qu’il reste ouvert. Une écriture non confirmée nécessite de vérifier la fiche puis de réessayer si nécessaire. Conserver l’onglet ouvert en cas de coupure. Aucune file d’attente hors ligne. Pour tester avec une API simulée, lancer `npm run build` puis `node sync-test.mjs`.
+
+## Carte Mapbox avec un jeton local
 
 Dans le menu en haut à droite, choisir **Cartographie Mapbox** ou utiliser le bouton en forme de carte au-dessus du bouton de vue mondiale. Créer un jeton public dédié sur https://console.mapbox.com/account/access-tokens/ avec les autorisations publiques par défaut. Pour la version GitHub Pages limiter les URL à `https://antoninbld.github.io`. Coller le jeton commençant par `pk.` dans Orbis puis choisir **Activer Mapbox**. Ne jamais déposer de jeton dans le code ou les commits.
 

@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
+import { validToken } from "./map-config.js";
 import { allowed, binary } from "./core.ts";
 interface Env {
   ISSUER: string;
@@ -6,6 +7,7 @@ interface Env {
   EMAIL: string;
   REPO: string;
   TOKEN: string;
+  MAPBOX_TOKEN?: string;
   ASSETS: { fetch: (r: Request) => Promise<Response> };
 }
 let keys: ReturnType<typeof createRemoteJWKSet> | undefined;
@@ -101,6 +103,11 @@ export default {
   async fetch(req: Request, e: Env) {
     const url = new URL(req.url);
     if (!(await identity(req, e).catch(() => false))) return reply({}, 403);
+    if (url.pathname === "/api/mapbox") {
+      if (req.method !== "GET") return reply({}, 405);
+      const token = e.MAPBOX_TOKEN?.trim();
+      return reply({ token: validToken(token) ? token : "" });
+    }
     if (url.pathname !== "/api") return e.ASSETS.fetch(req);
     if (
       req.method !== "GET" &&

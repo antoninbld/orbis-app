@@ -726,3 +726,63 @@ article section {
   padding: 10px 18px;
   pointer-events: none;
 }
+.brandRow,
+.syncLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+header .syncButton.glass {
+  height: 34px;
+  padding: 0 12px;
+}
+.syncLabel {
+  gap: 7px;
+  font: 550 12px "Inter Variable";
+  white-space: nowrap;
+}
+.syncLabel svg {
+  width: 17px;
+  height: 17px;
+  color: var(--accent);
+}
+.syncLabel.ok svg {
+  color: #55d9af;
+}
+.light .syncLabel.ok svg {
+  color: #008568;
+}
+.syncLabel.error svg,
+.syncLabel.conflict svg {
+  color: #ff737f;
+}
+.syncLabel.offline svg {
+  color: var(--sub);
+}
+.syncDetails {
+  padding: 18px 0;
+}
+.syncDetails .syncLabel {
+  font-size: 16px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .syncLabel.reading svg,
+  .syncLabel.writing svg {
+    animation: syncSpin 1.4s linear infinite;
+  }
+}
+@keyframes syncSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 1190px) {
+  header .syncLabel span {
+    display: none;
+  }
+}
+@media (max-width: 1550px) {
+  header.compact .syncLabel span {
+    display: none;
+  }
+}
