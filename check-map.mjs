@@ -25,7 +25,8 @@ const testStyle = {
     },
   ],
 };
-p.on("pageerror", (err) => console.log("ERROR", err.message.slice(0, 200)));
+const errors = [];
+p.on("pageerror", (err) => errors.push(err.stack.slice(0, 800)));
 p.on("console", (e) => {
   if (e.type() === "error") console.log("ERROR", e.text().slice(0, 300));
 });
@@ -78,6 +79,22 @@ try {
   console.log("canvas", await p.locator("#vector-map canvas").count());
 
   await p.locator("#vector-map canvas").waitFor();
+  const surface = await p.locator("#vector-map canvas").elementHandle();
+  assert.equal(
+    await p.locator(".legend [aria-pressed=true]").getAttribute("aria-label"),
+    "Exploration",
+  );
+  for (const name of ["Progression", "Connaissances", "Exploration"]) {
+    await p.getByRole("button", { name, exact: true }).click();
+    await p.waitForTimeout(600);
+    assert.equal(
+      await p.locator(".ramp span").count(),
+      name === "Progression" ? 16 : 0,
+    );
+    assert.ok(await surface.evaluate((el) => el.isConnected));
+    if (process.env.SNAP)
+      await p.screenshot({ path: "/tmp/" + process.env.SNAP + name + ".png" });
+  }
   await p.mouse.move(700, 400);
   await p.getByText("Mexique · 3 fiches").waitFor();
   await p.mouse.click(700, 400);
@@ -98,6 +115,7 @@ try {
   await p.locator("[role=alert]").waitFor();
   console.log(await p.locator("[role=alert]").innerText());
   assert.equal(await p.locator("#earth").count(), 1);
+  assert.deepEqual(errors, []);
 } finally {
   await b.close();
 }

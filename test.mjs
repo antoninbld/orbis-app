@@ -112,14 +112,18 @@ test("Identité signée mais non autorisée", async (t) => {
 });
 
 test("Couleurs de progression et seuils de la légende", async () => {
-  const { progression, steps } = await import("./palette.js");
+  const { progression, steps, marker } = await import("./palette.js");
   assert.equal(progression(0)[3], 0);
-  for (const [i, counts] of [[1], [2, 3, 4], [5, 9], [10, 100]].entries()) {
+  assert.equal(steps.length, 16);
+  assert.equal(marker(0), undefined);
+  assert.ok(marker(25).radius > marker(1).radius);
+  for (const [i, step] of steps.entries()) {
+    const counts = [step.min, (steps[i + 1]?.min ?? 1001) - 1];
     for (const n of counts) {
       const [r, g, b] = progression(n);
       assert.ok(r > g && r > b);
       assert.equal(
-        Number.parseInt(steps[i + 1].color.slice(1), 16),
+        Number.parseInt(steps[i].color.slice(1), 16),
         (r << 16) + (g << 8) + b,
       );
     }
@@ -132,10 +136,10 @@ test("Mapbox · filtrage des jetons et couleurs de sélection", async () => {
   for (const t of ["sk.fake.value", "pk.incomplet", "", undefined])
     assert.equal(validToken(t), false);
   assert.ok(validToken("pk.exemple.signature"));
-  const p = { counts: { MX: 3, FR: 0 }, progress: true };
+  const p = { counts: { MX: 3, FR: 0 } };
   assert.equal(mapColor("MX", p, steps), steps[2].color);
   assert.equal(mapColor("FR", p, steps), null);
-  assert.equal(mapColor("MX", { ...p, progress: false }, steps), null);
+
   assert.equal(mapColor("MX", { ...p, selected: ["MX"] }, steps), "#ff9d30");
 });
 import { splitBlocks, markdown, slug, dateIssue } from "./composition.js";

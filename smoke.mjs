@@ -16,6 +16,22 @@ try {
   p.on("pageerror", (err) => errors.push(err.message));
   await p.goto(pathToFileURL(resolve("dist/index.html")).href);
   await p.waitForTimeout(1500);
+  const surface = await p.locator("#earth").elementHandle();
+  assert.equal(
+    await p.locator(".legend [aria-pressed=true]").getAttribute("aria-label"),
+    "Exploration",
+  );
+  for (const name of ["Progression", "Connaissances", "Exploration"]) {
+    await p.getByRole("button", { name, exact: true }).click();
+    await p.waitForTimeout(600);
+    assert.equal(
+      await p.locator(".ramp span").count(),
+      name === "Progression" ? 16 : 0,
+    );
+    assert.ok(await surface.evaluate((el) => el.isConnected));
+    if (process.env.SNAP)
+      await p.screenshot({ path: "/tmp/" + process.env.SNAP + name + ".png" });
+  }
   await p.mouse.move(440, 385);
   await p.mouse.down();
   await p.mouse.move(530, 420, { steps: 5 });
@@ -40,13 +56,11 @@ try {
   await p.getByText("Exporter la bibliothèque").click();
   const file = await zip;
   assert.equal(file.suggestedFilename(), "Orbis.zip");
-  await p
-    .locator("input[multiple]")
-    .setInputFiles({
-      name: "Atlas.zip",
-      mimeType: "application/zip",
-      buffer: (await import("node:fs")).readFileSync(await file.path()),
-    });
+  await p.locator("input[multiple]").setInputFiles({
+    name: "Atlas.zip",
+    mimeType: "application/zip",
+    buffer: (await import("node:fs")).readFileSync(await file.path()),
+  });
   await p.getByText("Confirmer l’import").waitFor();
   assert.equal(await p.locator("select").count(), 7);
   assert.equal(await p.locator("select").first().inputValue(), "Ignorer");

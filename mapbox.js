@@ -1,9 +1,18 @@
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
-import { steps } from "./palette.js";
+import { marker, steps } from "./palette.js";
 import { mapColor, validToken } from "./map-config.js";
 
 const iso = ["get", "iso_3166_1"];
+// Keep the same data-driven shader when the last selection is cleared.
+const match = (values) => [
+  "match",
+  iso,
+  "__none__",
+  "transparent",
+  ...values,
+  "transparent",
+];
 const boundary = {
   source: "orbis-countries",
   "source-layer": "country_boundaries",
@@ -67,6 +76,7 @@ export function vectorGlobe(
     dead = false,
     hover = "",
     lastPaint = "",
+    lastMode = "",
     lastData = "",
     failed = false;
   const timer = setTimeout(
@@ -91,24 +101,52 @@ export function vectorGlobe(
   });
   function paint() {
     if (!loaded || dead) return;
-    const ids = new Set([
-      ...Object.keys(props.counts || {}),
-      ...(props.selected || []),
-    ]);
-    const pairs = [];
-    for (const id of ids) {
-      const color = mapColor(id, props, steps);
-      if (color) pairs.push(id, color);
-    }
-    const key = JSON.stringify(pairs);
+    const key = JSON.stringify([props.counts, props.selected, props.camps]);
     if (lastPaint !== key) {
-      const clear = "rgba(0,0,0,0)";
-      map.setPaintProperty(
-        "atlas-fill",
-        "fill-color",
-        pairs.length ? ["match", iso, ...pairs, clear] : clear,
-      );
+      const pairs = [],
+        selected = [],
+        alliances = [],
+        dots = [];
+      for (const [id, c] of lookup) {
+        const n = props.counts?.[id] || 0;
+        if (props.selected?.includes(id))
+          selected.push(id, mapColor(id, props, steps));
+        if (props.camps?.[id] && props.selected?.includes(id))
+          alliances.push(id, mapColor(id, props, steps));
+        if (!n) continue;
+        pairs.push(id, mapColor(id, { counts: props.counts }, steps));
+        dots.push({
+          type: "Feature",
+          geometry: { type: "Point", coordinates: [c.x, c.y] },
+          properties: marker(n),
+        });
+      }
+      for (const layer of ["atlas-halo", "atlas-line"])
+        map.setPaintProperty(layer, "line-color", match(pairs));
+      map.setPaintProperty("atlas-fill", "fill-color", match(alliances));
+      map.setPaintProperty("atlas-selected", "line-color", match(selected));
+      map
+        .getSource("orbis-notes")
+        .setData({ type: "FeatureCollection", features: dots });
       lastPaint = key;
+    }
+    if (lastMode !== props.mode) {
+      const lines = props.mode === "Progression",
+        dots = props.mode === "Connaissances";
+      map.setPaintProperty("atlas-halo", "line-opacity", lines ? 0.65 : 0);
+      map.setPaintProperty("atlas-line", "line-opacity", lines ? 1 : 0);
+      for (const [layer, alpha] of [
+        ["atlas-light", 0.65],
+        ["atlas-dot", 1],
+      ]) {
+        const fade = dots
+          ? ["interpolate", ["linear"], ["zoom"], 4, alpha, 6, 0]
+          : 0;
+        map.setPaintProperty(layer, "circle-opacity", fade);
+        if (layer === "atlas-dot")
+          map.setPaintProperty(layer, "circle-stroke-opacity", fade);
+      }
+      lastMode = props.mode;
     }
     const features = (props.layers || []).map(
       ({ geometry, properties: p }) => ({
@@ -168,22 +206,57 @@ export function vectorGlobe(
         type: "fill",
         filter: worldview,
         paint: {
-          "fill-color": "transparent",
-          "fill-opacity": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            2,
-            0.81,
-            5,
-            0.57,
-            9,
-            0.18,
-            12,
-            0.06,
-          ],
+          "fill-color": match([]),
+          "fill-outline-color": "transparent",
+          "fill-opacity": 0.46,
         },
       });
+      const fade = { duration: duration() ? 360 : 0, delay: 0 };
+      for (const [id, width, blur, offset] of [
+        ["atlas-halo", 7, 5, -1],
+        ["atlas-line", 1.9, 0.35, -1],
+        ["atlas-selected", 2.4, 0.4, 0],
+      ]) {
+        map.addLayer({
+          ...boundary,
+          id,
+          type: "line",
+          filter: worldview,
+          layout: { "line-join": "round" },
+          paint: {
+            "line-color": match([]),
+            "line-width": width,
+            "line-blur": blur,
+            "line-offset": offset,
+            "line-opacity": id === "atlas-selected" ? 1 : 0,
+            "line-opacity-transition": fade,
+          },
+        });
+      }
+      map.addSource("orbis-notes", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+      for (const id of ["atlas-light", "atlas-dot"]) {
+        const halo = id === "atlas-light";
+        map.addLayer({
+          id,
+          source: "orbis-notes",
+          type: "circle",
+          slot: "middle",
+          paint: {
+            "circle-color": ["get", "color"],
+            "circle-radius": ["*", halo ? 2.6 : 1, ["get", "radius"]],
+            "circle-blur": halo ? 0.85 : 0,
+            "circle-stroke-width": halo ? 0 : 1.2,
+            "circle-stroke-color": "#573620",
+            "circle-opacity": 0,
+            "circle-stroke-opacity": 0,
+            "circle-opacity-transition": fade,
+            "circle-stroke-opacity-transition": fade,
+          },
+        });
+      }
       const inactive = ["all", worldview, ["==", iso, ""]];
       map.addLayer({
         ...boundary,

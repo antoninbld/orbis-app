@@ -258,7 +258,7 @@ function App() {
     [wide, W] = state(0),
     [filter, T] = state(false),
     [range, R] = state(["", ""]),
-    [progress, P] = state(true),
+    [globeMode, setGlobeMode] = state("Exploration"),
     [hist, H] = state(JSON.parse(localStorage.hist || "[]")),
     [sort, S] = state(false),
     [layers, L] = state([]),
@@ -706,7 +706,7 @@ function App() {
   useEffect(() => {
     engine.current?.update({
       counts,
-      progress,
+      mode: globeMode,
       selected: placing
         ? draft.values.countries
         : a?.countries || (country ? [country.id] : []),
@@ -1182,19 +1182,50 @@ function App() {
         />
       </div>
       {!country && (
-        <div className="legend glass">
-          <button type="button" onClick={() => P(!progress)}>
-            <Layers />
-            {progress ? "Fiches par pays" : "Afficher la progression"}
-            {progress &&
-              steps.map(({ label, color }) => (
-                <span key={label}>
-                  <u style={{ background: color }} />
-                  {label}
-                </span>
-              ))}
-          </button>
-        </div>
+        <fieldset className="legend glass" aria-label="Mode du globe">
+          {globeMode === "Progression" && (
+            <div
+              className="scale glass"
+              title={steps
+                .map(({ min }, i) => {
+                  const end = steps[i + 1]?.min - 1;
+                  return !end ? `${min}+` : end === min ? min : `${min}–${end}`;
+                })
+                .join(" · ")}
+            >
+              <div>Fiches par pays</div>
+              <div className="ramp">
+                {steps.map(({ min, color }, i) => (
+                  <span key={min} style={{ background: color }}>
+                    {i % 3 === 0 && (
+                      <b>
+                        {min}
+                        {i === steps.length - 1 ? "+" : ""}
+                      </b>
+                    )}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          {[
+            [Compass, "Exploration"],
+            [Layers, "Progression"],
+            [BookOpen, "Connaissances"],
+          ].map(([SymbolIcon, name]) => (
+            <button
+              type="button"
+              key={name}
+              title={name}
+              aria-label={name}
+              aria-pressed={globeMode === name}
+              onClick={() => setGlobeMode(name)}
+            >
+              <SymbolIcon />
+              <span>{name}</span>
+            </button>
+          ))}
+        </fieldset>
       )}
       <div className={`time ${country ? "left" : ""}`}>
         <button type="button" className="glass" onClick={() => T(!filter)}>
@@ -1549,9 +1580,10 @@ function App() {
               <div className="mapSettings">
                 <small>Globe 3D · Mapbox Standard</small>
                 <p>
-                  Cartes vectorielles en français, du globe aux rues. Les
-                  couleurs de progression s’allègent au zoom pour laisser
-                  apparaître les détails.
+                  Cartes vectorielles en français, du globe aux rues.
+                  Exploration affiche la carte naturelle. Progression éclaire
+                  les contours selon le nombre de fiches. Connaissances affiche
+                  des points qui s’estompent au zoom.
                 </p>
                 {mapError && (
                   <p role="alert">

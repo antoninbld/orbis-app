@@ -1,4 +1,4 @@
-import { progression } from "./palette.js";
+import { marker, progression } from "./palette.js";
 import {
   WebGLRenderer,
   OrthographicCamera,
@@ -36,12 +36,16 @@ void main(){
  float relief=dot(col,vec3(.299,.587,.114));
  bool focus=abs(id*255.-hovered)<.5;
  vec2 dx=dFdx(uv)*1.6,dy=dFdy(uv)*1.6;
- col=mix(col,tint.rgb*(.82+.26*relief),tint.a);
- vec2 a=vec2(.000205,0.)*clamp(480./radius,.56,1.8);
- if(land(uv+a)!=id||land(uv+a.yx*2.)!=id)col=mix(col,tint.a>.0?tint.rgb:vec3(.94,.88,.72),tint.a>.0?.91:.61);
+ if(land(uv+dx*.42)!=id||land(uv+dy*.42)!=id)col=mix(col,vec3(.94,.88,.72),.42);
  float light=dot(vec3(p,z),normalize(vec3(-.44,.48,.87)));
  col*=.37+.65*smoothstep(-.4,.85,light);
  col+=vec3(.28,.62,.94)*pow(1.-z,3.8)*(.65+.4*light);
+ if(tint.a==1.)col=mix(col,tint.rgb,.46);
+ if(tint.a>0.){
+   bool edge=land(uv+dx)!=id || land(uv-dx)!=id || land(uv+dy)!=id || land(uv-dy)!=id;
+   bool glow=land(uv+dx*2.6)!=id || land(uv-dx*2.6)!=id || land(uv+dy*2.6)!=id || land(uv-dy*2.6)!=id;
+   col=mix(col,tint.rgb,tint.a*(edge?1.:glow?.28:0.));
+ }
  if(focus){
    col=mix(col,vec3(.0,.89,.83)*(.75+.32*relief),.86);
    if(land(uv+dx)!=id || land(uv-dx)!=id || land(uv+dy)!=id || land(uv-dy)!=id)
@@ -168,6 +172,9 @@ export function globe(el, canvas, tip, select, progress, failure) {
       ? [picked, [((((lon + 180) % 360) + 360) % 360) - 180, lat]]
       : picked;
   }
+  let lines = 0,
+    dots = 0,
+    lastTime = 0;
   function render(now) {
     frame = 0;
     if (anim) {
@@ -185,18 +192,33 @@ export function globe(el, canvas, tip, select, progress, failure) {
       draw();
     }
     const r = radius();
+    const step = matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? 1
+      : min(32, now - lastTime) / 360;
+    lastTime = now;
+    function fade(level, active) {
+      const next = active ? min(1, level + step) : max(0, level - step);
+      if (next !== Number(active)) draw();
+      return next;
+    }
+    lines = fade(lines, props.mode === "Progression");
+    dots = fade(dots, props.mode === "Connaissances");
     bytes.fill(0);
     for (const a of countries) {
       const n = props.counts?.[a.id] || 0,
         idx = props.selected?.indexOf(a.id) ?? -1;
+      if (idx < 0 && (!lines || !n)) continue;
       bytes.set(
         idx >= 0
           ? props.camps?.[a.id] === 2
-            ? [110, 196, 241, 140]
-            : [255, 157, 48, 175]
-          : progression(props.progress ? n : 0),
+            ? [110, 196, 241, 255]
+            : [255, 157, 48, 255]
+          : progression(n),
         4 * a.i,
       );
+      // Reserve full alpha for the explicitly enabled alliance overlay.
+      bytes[4 * a.i + 3] =
+        idx < 0 ? 254 * lines : props.camps?.[a.id] ? 255 : 254;
     }
     if (hover) {
       const count = props.counts?.[hover.id] || 0;
@@ -214,8 +236,29 @@ export function globe(el, canvas, tip, select, progress, failure) {
     }
     ctx.clearRect(0, 0, w, h);
     const labels = [];
+    if (dots && view.k < 6) {
+      ctx.save();
+      ctx.globalAlpha = dots * min(1, (6 - view.k) / 2);
+      for (const a of countries) {
+        const dot = marker(props.counts?.[a.id]);
+        if (!dot) continue;
+        const [x, y, z] = project(a.x, a.y);
+        if (z < 0.13) continue;
+        ctx.fillStyle = ctx.shadowColor = dot.color;
+        ctx.shadowBlur = 10;
+        ctx.strokeStyle = "#573620";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(x, y, dot.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        labels.push([x, y, dot.radius]);
+      }
+      ctx.restore();
+    }
     function label(a, type) {
       let [x, y, z] = project(a.x, a.y);
+      if (type === 1 && dots && view.k < 6 && props.counts?.[a.id]) y -= 27;
       if (z < 0.32 || x < 15 || x > w - 15 || y < 85 || y > h - 65) return;
       const l =
         type === 1
