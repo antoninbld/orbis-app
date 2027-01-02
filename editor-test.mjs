@@ -44,6 +44,16 @@ try {
     "De la république indépendante au 28e État de l’Union.",
   );
   await btn("Repères");
+  const picker = p.locator(".picker").filter({ has: field("Pays") });
+  for (const term of ["AU", "Australie"]) {
+    await set("Pays", term);
+    const results = picker.locator(".results button");
+    assert.match(await results.first().innerText(), /Australie$/);
+    assert.doesNotMatch(await picker.innerText(), /Ashmore/);
+    await field("Pays").press("Enter");
+    const chip = picker.locator(".chips button").filter({ hasText: "Australie" });
+    await chip.click();
+  }
   await pick("Pays", "Mexique");
   await pick("Pays", "US");
   await set("Début année", "1845");

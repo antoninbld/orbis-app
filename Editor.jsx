@@ -381,9 +381,14 @@ export function Editor({
     [removed, undo] = useState(null);
   const mediaInput = useRef(),
     area = useRef();
-  const names = [
-    ...new Map(countries.map((c) => [c.id, `${flag(c.id)} ${c.n}`])).entries(),
-  ].sort((a, b) => a[1].slice(4).localeCompare(b[1].slice(4), "fr"));
+  // Comme la recherche et l’aperçu, garder le premier territoire de chaque code.
+  const byCode = new Map();
+  for (const c of countries) {
+    if (!byCode.has(c.id)) byCode.set(c.id, c.n);
+  }
+  const names = [...byCode]
+    .sort((a, b) => a[1].localeCompare(b[1], "fr"))
+    .map(([id, name]) => [id, `${flag(id)} ${name}`]);
   function patch(k, x) {
     setDraft((d) => ({ ...d, values: { ...d.values, [k]: x } }));
   }
