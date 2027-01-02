@@ -1,4 +1,4 @@
-import { readLibrary } from "./loading.js";
+import { readBatches } from "./loading.js";
 import { vectorGlobe } from "./mapbox.js";
 import { validToken, tokenKey } from "./map-config.js";
 import { steps } from "./palette.js";
@@ -400,24 +400,28 @@ function App() {
     }
   }
   async function request(body, onProgress) {
-    const res = await fetch(
-      !body && revision.current ? `/api?rev=${revision.current}` : "/api",
-      {
+    const send = async (url) => {
+      const res = await fetch(url, {
         method: body ? "POST" : "GET",
         body: body && JSON.stringify(body),
         headers: {
           "Content-Type": "application/json",
-          Accept: onProgress ? "application/x-ndjson" : "application/json",
+          Accept: body ? "application/json" : "application/x-ndjson",
         },
         cache: "no-store",
         signal: AbortSignal.timeout(60000),
         redirect: "error",
-      },
-    );
-    if (!res.ok) throw Error(String(res.status));
-    const data = onProgress
-      ? await readLibrary(res, onProgress)
-      : await res.json();
+      });
+      if (!body && res.status === 409)
+        throw Error(
+          "La bibliothèque a changé pendant la lecture. Relance la vérification.",
+        );
+      if (!res.ok) throw Error(String(res.status));
+      return res;
+    };
+    const data = body
+      ? await (await send("/api")).json()
+      : await readBatches(send, revision.current, onProgress);
     if (!data.rev) throw Error("Réponse GitHub incomplète");
     return data;
   }
@@ -1550,8 +1554,10 @@ function App() {
                     : "Aucune synchronisation confirmée dans cette session."}
                 </p>
                 <p>
-                  {notes.length} fiche{notes.length === 1 ? "" : "s"} · Dépôt
-                  privé orbis-histoire
+                  {store.current
+                    ? `${notes.length} fiche${notes.length === 1 ? "" : "s"}`
+                    : "Bibliothèque non chargée"}{" "}
+                  · Dépôt privé orbis-histoire
                 </p>
                 {sync === "offline" && (
                   <p>

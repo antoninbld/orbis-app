@@ -170,7 +170,7 @@ test("Configuration Mapbox réservée au propriétaire et sans secret GitHub", a
     403,
   );
 });
-import { readLibrary } from "./loading.js";
+import { readLibrary, readBatches } from "./loading.js";
 test("Chargement progressif, fichiers binaires et réponse tronquée", async (t) => {
   const tree = [
     { path: "medias/a.jpg", sha: "a", type: "blob" },
@@ -259,4 +259,63 @@ test("Survol du globe selon les fiches de la période active", async () => {
   assert.equal(hoverStyle("Progression"), "turquoise");
   assert.equal(hoverStyle("Exploration", 2), "none");
   assert.equal(hoverStyle("Connaissances", 3), "turquoise");
+});
+
+test("Lecture par lots au-delà de 50 appels, puis contrôle de révision", async (t) => {
+  const tree = Array.from({ length: 113 }, (_, i) => ({
+    type: "blob",
+    path: "fiches/test-" + i + ".md",
+    sha: String(i),
+  }));
+  let calls = 0,
+    rev = "first";
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (++calls > 50) throw Error("Limite dépassée");
+    if (url.endsWith("/ref/heads/main"))
+      return Response.json({ object: { sha: rev } });
+    if (url.includes("/trees/")) return Response.json({ tree });
+    return Response.json({
+      content: Buffer.from("été " + url.split("/").pop()).toString("base64"),
+    });
+  });
+  const send = async (path) => {
+    calls = 0;
+    const r = await api(
+      new Request("https://orbis.local" + path, {
+        headers: { accept: "application/x-ndjson" },
+      }),
+      {},
+    );
+    if (!r.ok) throw Error(String(r.status));
+    return r;
+  };
+  const points = [];
+  const data = await readBatches(send, "old", (n, total) => {
+    assert.equal(total, tree.length);
+    points.push(n);
+  });
+  assert.equal(data.rev, rev);
+  assert.equal(Object.keys(data.files).length, tree.length);
+  assert.equal(data.files["fiches/test-112.md"], "été 112");
+  assert.deepEqual(
+    points,
+    Array.from({ length: 114 }, (_, i) => i),
+  );
+  assert.deepEqual(await readBatches(send, rev), { rev });
+  assert.equal(calls, 1);
+  await assert.rejects(
+    readBatches(send, undefined, (n) => {
+      if (n === 16) rev = "next";
+    }),
+    /409/,
+  );
+  await assert.rejects(
+    readBatches(async (path) => {
+      const res = await send(path);
+      if (path.includes("snapshot"))
+        return new Response('{"total":16}\n', { headers: res.headers });
+      return res;
+    }),
+    /incomplète/,
+  );
 });

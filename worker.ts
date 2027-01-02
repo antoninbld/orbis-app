@@ -45,13 +45,25 @@ export async function api(req: Request, e: Env) {
   };
   const rev = (await git("ref/heads/main")).object.sha;
   if (req.method === "GET") {
-    if (new URL(req.url).searchParams.get("rev") === rev) return reply({ rev });
+    const params = new URL(req.url).searchParams;
+    const offset = Number(params.get("offset") ?? 0);
+    if (!Number.isSafeInteger(offset) || offset < 0) return reply({}, 400);
+    if (offset && params.get("snapshot") !== rev) return reply({}, 409);
+    if (!offset && params.get("rev") === rev) return reply({ rev });
     const { tree, truncated } = await git(`trees/${rev}?recursive=1`);
     if (truncated) return reply({}, 413);
-    const entries = tree.filter(
+    const inventory = tree.filter(
       (f: { type: string; path: string }) =>
         f.type === "blob" && allowed(f.path),
     );
+    // Leave room for Access and Git metadata under the free Worker limit.
+    // Never return a partial library to an older client.
+    const paged =
+      params.has("offset") &&
+      req.headers.get("accept") === "application/x-ndjson";
+    if (offset > inventory.length) return reply({}, 400);
+    if (!paged && inventory.length > 40) return reply({}, 413);
+    const entries = paged ? inventory.slice(offset, offset + 16) : inventory;
     async function read(f: { sha: string; path: string }) {
       const blob = await git(`blobs/${f.sha}`);
       const s = blob.content.replace(/\s/g, "");
@@ -93,6 +105,8 @@ export async function api(req: Request, e: Env) {
           "Content-Type": "application/x-ndjson",
           "Cache-Control": "private, no-store, no-transform",
           Vary: "Accept",
+          "X-Orbis-Total": String(inventory.length),
+          "X-Orbis-Offset": String(offset),
         },
       });
     }
