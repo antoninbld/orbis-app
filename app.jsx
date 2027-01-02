@@ -261,7 +261,103 @@ const europeDates = [1816, 1820, 1830, 1831, 1840, 1848, 1850, 1856, 1860, 1861,
 const epochs = [1000, 1200, 1400, 1492, 1530, 1600, 1650, 1700, 1715, 1783, 1800, 1815, 1878, 1880, 1886, 1890, 1895, 1898, 1899, 1900, 1905, 1910, 1914, 1918, 1919, 1920, 1925, 1930, 1933, 1938, 1939, 1940, 1942, 1945, 1947, 1950, 1955, 1960, 1962, 1965, 1970, 1975, 1980, 1985, 1989, 1991, 1992, 1994, 1995, 2000];
 const eraOf = (date) => date <= 1800 ? 0 : date <= 1900 ? 1 : 2;
 const eras = ["1000–1800", "XIXᵉ siècle", "XXᵉ siècle"];
-function EpochPicker({epoch, travel}) {
+function Relations({ model, exit }) {
+  const { groups, group, pin, visit, css } = model;
+  const [mini, fold] = state(false);
+  return (
+    <section className="glass tiesPanel" aria-label="Puissances et occupations">
+      <style>{css}</style>
+      <div className="row">
+        <small>1ᵉʳ JUILLET 1914</small>
+        <Icon
+          i={mini ? ChevronDown : ChevronUp}
+          t={mini ? "Développer la légende" : "Réduire la légende"}
+          action={() => fold(!mini)}
+        />
+        <Icon i={X} t="Revenir aux frontières de 1914" action={exit} />
+      </div>
+      <h3>{group?.name || "Puissances et occupations"}</h3>
+      {group && (
+        <button className="active" type="button" onClick={() => pin("")}>
+          Toutes les puissances · Échap
+        </button>
+      )}
+      {!mini && (
+        <>
+          <p>
+            {group
+              ? "Sélection fixée. Choisis un lieu pour le voir sur le globe."
+              : "Survole un territoire ou fixe une puissance par un clic. Maj + clic ouvre le pays actuel."}
+          </p>
+          <details>
+            <summary>Lire la carte</summary>
+            <p>
+              La couleur indique la puissance de rattachement ou
+              d’administration. Les dominions sont en pointillés, les
+              protectorats en tirets et les occupations en traits mixtes ambrés.
+            </p>
+            <p>
+              Les points signalent des lieux précis sans délimiter une zone. Un
+              fond neutre peut indiquer une situation non documentée ou un tracé
+              trop imprécis.
+            </p>
+          </details>
+          {!group && (
+            <details>
+              <summary>Occupations militaires</summary>
+              <div className="tiesList">
+                {groups.flatMap((g) =>
+                  g.items.filter((item) => item.role === "occ").map((item) => (
+                    <button
+                      type="button"
+                      key={item.title}
+                      onClick={() => { pin(g.key); visit(item); }}
+                    >
+                      <i style={{ background: g.color }} />
+                      <div>{item.title}<span>{g.name} · {item.status}</span></div>
+                    </button>
+                  )),
+                )}
+              </div>
+            </details>
+          )}
+          <div className="tiesList" key={group?.key || "all"}>
+            {group
+              ? group.items.map((item) => (
+                  <button
+                    type="button"
+                    key={item.title}
+                    onClick={() => visit(item)}
+                  >
+                    <i style={{ background: group.color }} />
+                    <div>
+                      {item.title}
+                      <span>
+                        {item.point ? "Repère · " : ""}
+                        {item.status}
+                      </span>
+                    </div>
+                  </button>
+                ))
+              : groups.map((g) => (
+                  <button key={g.key} type="button" onClick={() => pin(g.key)}>
+                    <i style={{ background: g.color }} />
+                    {g.name}
+                  </button>
+                ))}
+          </div>
+          <p>
+            Tracés indicatifs ·{" "}
+            <a target="_blank" rel="noreferrer" href="/epochs/1914.txt">
+              Sources et limites
+            </a>
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+function EpochPicker({epoch, travel, relations}) {
   const [era, changeEra] = state(epoch ? eraOf(epoch) : 1);
   const localMap = europeDates.includes(epoch);
   const dates = epochs.filter(y => eraOf(y) === era);
@@ -293,11 +389,16 @@ function EpochPicker({epoch, travel}) {
           {grid(europeDates, "Europe uniquement")}
         </details>
       )}
+      {era === 2 && <button type="button" className="active" style={{width:"100%",color:"var(--accent)",background:"var(--wash)",marginTop:10}}
+        aria-pressed={!!relations} onClick={()=>travel(1914,!relations)}>
+        <Layers/>{relations ? "Frontières seules" : "Puissances et occupations"} · 1914
+      </button>}
       <p className="epochInfo">
         {epoch ? (localMap ? "Europe" : "Monde") + " · " + (globalObservations.includes(epoch) ? "31 déc. " : "") + epoch : "Le choix de la carte ne filtre pas les fiches."}
         {" · "}<a href="/epochs/NOTICE.txt" target="_blank" rel="noreferrer">Sources</a>
       </p>
-      {!!epoch && <p>Tracés indicatifs sur fond moderne. Le clic ouvre le pays actuel.</p>}
+      {relations && <p>1ᵉʳ juillet · Clic pour fixer une puissance, Maj + clic pour le pays actuel.</p>}
+      {!!epoch && !relations && <p>Tracés indicatifs sur fond moderne. Le clic ouvre le pays actuel.</p>}
     </section>
   );
 }
@@ -410,6 +511,7 @@ function App() {
     [filter, T] = state(false),
     [trial, setTrial] = state(() => localStorage["orbis.epochs"] !== "hidden"),
     [epoch, setEpoch] = state(0),
+    [relations, setRelations] = state(null),
     [loadingYear, setLoadingYear] = state(0),
     [range, R] = state(["", ""]),
     [globeMode, setGlobeMode] = state("Exploration"),
@@ -428,12 +530,13 @@ function App() {
   const allowTrial = mapActive && !local;
   const regional = europeDates.includes(epoch);
   const sequence = regional ? europeDates : epochs;
-  async function travel(year) {
+  async function travel(year, political = false) {
     T(false);
     const engineNow = engine.current;
     const action = ++actionId.current;
     if (!year) {
       engineNow?.setEpoch?.(0);
+      setRelations(null);
       setEpoch(0);
       setLoadingYear(0);
       return;
@@ -441,11 +544,15 @@ function App() {
     if (!engineNow?.setEpoch) return notify("Attends le chargement de Mapbox.");
     setLoadingYear(year);
     try {
-      await engineNow.setEpoch(year);
-      if (action === actionId.current) setEpoch(year);
+      await engineNow.setEpoch(year, political ? setRelations : undefined);
+      if (action === actionId.current) {
+        if (!political) setRelations(null);
+        setEpoch(year);
+      }
     } catch {
       if (action !== actionId.current) return;
       engineNow.setEpoch(0);
+      setRelations(null);
       setEpoch(0);
       notify("Carte historique indisponible · retour au monde actuel");
     } finally {
@@ -703,6 +810,8 @@ function App() {
       D(null);
       return;
     }
+    if (relations && filter) return T(false);
+    if (!country && relations?.group) return relations.pin("");
     if (wide) {
       W(wide - 1);
       return;
@@ -924,6 +1033,7 @@ function App() {
     }
     return () => {
       actionId.current++;
+      setRelations(null);
       setEpoch(0);
       setLoadingYear(0);
       engine.current?.dispose();
@@ -934,9 +1044,10 @@ function App() {
   useEffect(() => {
     engine.current?.update({
       counts,
-      mode: globeMode,
+      placing: !!placing,
+      mode: relations ? 'Exploration' : globeMode,
       links:
-        epoch && globeMode === "Progression"
+        epoch && !relations && globeMode === "Progression"
           ? list.map((x) => x.countries)
           : undefined,
       selected: placing
@@ -1410,7 +1521,8 @@ function App() {
           <Icon i={Menu} t="Menu" action={() => show("Menu")} />
         </nav>
       </header>
-      {!country && featuredNote && (
+      {relations && !country && !placing && <Relations key={relations.group?.key || "all"} model={relations} exit={()=>travel(1914)} />}
+      {!relations && !country && featuredNote && (
         <section className="discovery glass">
           <div className="row">
             <small>
@@ -1463,7 +1575,7 @@ function App() {
           action={() => engine.current?.zoom(0.77)}
         />
       </div>
-      {!country && (
+      {!relations && !country && (
         <fieldset className="legend glass" aria-label="Mode du globe">
           {globeMode === "Progression" && (
             <div
@@ -1767,7 +1879,7 @@ function App() {
             <Icon i={X} t="Fermer la frise" action={() => T(false)} />
           </div>
           {allowTrial && trial && (
-            <EpochPicker epoch={epoch} travel={travel} />
+            <EpochPicker epoch={epoch} travel={travel} relations={relations} />
           )}
           {allowTrial && trial && (
             <strong className="epochFilter">Filtrer les fiches</strong>

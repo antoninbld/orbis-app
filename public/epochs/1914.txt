@@ -1,0 +1,71 @@
+ORBIS     /     PUISSANCES ET OCCUPATIONS
+1er juillet 1914     ·     Carte expérimentale
+
+Comment lire la carte
+
+Une même couleur réunit les territoires associés à une puissance. Elle ne
+signifie ni annexion ni contrôle uniforme. Le survol précise le lien.
+Les dominions ont un contour en pointillés, les protectorats en tirets,
+les occupations en traits mixtes ambrés. Les points indiquent des sites
+localisés, sans rayon d’autorité implicite.
+
+La date de référence précède les déclarations de guerre de l’été 1914.
+Elle s’applique aux relations documentées. Le fond Historical Basemaps
+reste une approximation de l’année (voir NOTICE.txt). Les repères modernes
+et les noms actuels servent à s’orienter. La sélection est non exhaustive.
+
+Cas à lire avec précaution
+
+• Égypte. L’occupation britannique coexiste avec la suzeraineté nominale
+  ottomane. Le protectorat britannique n’est proclamé qu’en décembre.
+  Le Soudan anglo-égyptien est un condominium, associé ici à Londres.
+• Veracruz et Rhodes. Les symboles localisent une occupation militaire.
+  Ils ne représentent ni une annexion du Mexique ni le périmètre des
+  opérations italiennes dans le Dodécanèse.
+• Le Japon, la Corée, Taïwan et le sud de Sakhaline sont distingués
+  en réutilisant les polygones du fond. Les ports à bail en Chine restent
+  des points. La couleur de la Chine ne délimite pas ces concessions.
+• Les frontières du Caucase et les territoires composites de l’Inde,
+  de l’Indochine, de l’Afrique et de la péninsule Arabique sont simplifiés.
+  Les contours ne tracent pas les zones de résistance ni les différences
+  de contrôle à l’intérieur des territoires.
+• Timor, l’est de la Nouvelle-Guinée et Saint-Martin ne sont pas attribués
+  en bloc. Certaines petites îles sont absentes du fond. Le statut neutre
+  ne constitue pas une déclaration d’indépendance.
+• Les couleurs illustrent des liens choisis. Elles n’indiquent pas les
+  alliances militaires. Les statuts sont des catégories de lecture.
+
+Repères documentaires
+
+Afrique et Méditerranée
+Bibliothèque du Congrès, Africa, 1914, carte contemporaine
+https://www.loc.gov/resource/gdcwdl.wdl_15665/
+Smithsonian, National Postal Museum, Egypt
+https://postalmuseum.si.edu/exhibition/international-philately-africa-northern-africa/egypt
+1914-1918 Online, Colonies (Italy), Libye et Dodécanèse
+https://encyclopedia.1914-1918-online.net/article/colonies-italy/
+National Archives britanniques, archives coloniales, Chypre
+https://cdn.nationalarchives.gov.uk/documents/migrated-archives-guidance.pdf#page=33
+
+Amériques et Pacifique
+National Archives, gouvernement militaire de Veracruz, RG 141
+https://www.archives.gov/research/guide-fed-records/groups/141.html
+Bibliothèque du Congrès, traité de Paris de 1898
+https://guides.loc.gov/world-of-1898/treaty-of-paris
+1914-1918 Online, dominions britanniques
+https://encyclopedia.1914-1918-online.net/article/dominions-military-relationship-to-great-britain-1902-1914-british-dominions/
+Australian War Memorial, Papua
+https://collection.awm.gov.au/PL384
+NZ History, prise des Samoa allemandes en août 1914
+https://nzhistory.govt.nz/new-zealand-force-captures-german-samoa
+
+Asie
+Japan Center for Asian Historical Records, territoires de l’Empire et Guandong
+https://www.jacar.go.jp/wp/newsletter_en/newsletter_048e/newsletter_etc1_048e/
+https://jacar.go.jp/english/exhibition/jacarbl-fsjwar-e/glossary/g002.html
+Bibliothèque du Congrès, Kiaochow and Weihaiwei
+https://www.loc.gov/item/a22000930/
+Cour permanente d’arbitrage, frontière de Timor
+https://pca-cpa.org/en/cases/87/
+1914-1918 Online, Indochina
+https://encyclopedia.1914-1918-online.net/article/indochina/

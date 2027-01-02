@@ -62,16 +62,20 @@ export async function prepare(year, signal, shared) {
   const group = global ? "world" : grouped ? "shared" : null;
   const [common, rows] = await Promise.all([
     group ? (shared?.[group] ?? records(group, signal)) : [],
-    shared?.key === key ? shared.rows : records(key, signal),
+    year === 1914 && shared?.base1914 ? shared.base1914 :
+      shared?.key === key ? shared.rows : records(key, signal),
   ]);
   const cache = { ...shared };
   if (global || regional) Object.assign(cache, { key, rows });
+  if (year === 1914) cache.base1914 = rows;
   if (group) cache[group] = common;
-  const areas = [],
+  const origins = [],
+    areas = [],
     labels = [],
     tests = [];
   for (const [from, to, name, parts, [x, y, radius]] of [...(common || []), ...rows]) {
     if (year < from || year > to) continue;
+    if (year === 1914) origins.push([name, x, y, radius]);
     const title = nameFr(name, year, x);
     const coordinates = parts.map((poly) => poly.map(decode));
     const id = areas.length;
@@ -95,7 +99,7 @@ export async function prepare(year, signal, shared) {
       });
   }
   if (!areas.length) throw Error("Date non disponible");
-  return { common: cache, areas, labels, tests };
+  return { common: cache, origins, areas, labels, tests };
 }
 const modern = [
   "atlas-progress",

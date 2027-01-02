@@ -72,6 +72,7 @@ export function vectorGlobe(
     "bottom-left",
   );
   let historical,
+    ties,
     shared,
     pending,
     territory = "";
@@ -79,13 +80,16 @@ export function vectorGlobe(
     pending?.abort();
     pending = undefined;
     shared = undefined;
+    ties?.dispose();
+    ties = undefined;
+    tip.classList.remove("tiesTip");
     historical?.dispose();
     historical = undefined;
     territory = "";
     mark("");
     tip.hidden = true;
   }
-  async function setEpoch(year) {
+  async function setEpoch(year, onRelations) {
     if (!year) {
       resetEpoch();
       return;
@@ -97,15 +101,35 @@ export function vectorGlobe(
     const path = "/epochs/atlas.js";
     const plugin = await import(/* @vite-ignore */ path);
     if (job.signal.aborted) return;
-    const data = await plugin.prepare(year, job.signal, shared);
+    const relationsPath = "/epochs/relations.js";
+    const relations =
+      year === 1914 && onRelations
+        ? await import(/* @vite-ignore */ relationsPath)
+        : null;
+    if (job.signal.aborted) return;
+    const raw = await plugin.prepare(year, job.signal, shared);
+    const data = relations ? relations.politicalData(raw) : raw;
     if (dead || job.signal.aborted) return;
     pending = undefined;
     territory = "";
     mark("");
     shared = data.common;
+    tip.hidden = true;
+    if (ties) {
+      ties.dispose();
+      ties = undefined;
+      historical.dispose();
+      historical = undefined;
+    }
+    tip.classList.toggle("tiesTip", !!relations);
+    if (relations && historical) {
+      historical.dispose();
+      historical = undefined;
+    }
     if (historical) historical.replace(data);
     else historical = plugin.mount(map, data, lookup, steps);
-    historical.update(props);
+    if (relations) ties = relations.activate(map, data, onRelations);
+    else historical.update(props);
   }
   let props = {},
     loaded = false,
@@ -203,7 +227,7 @@ export function vectorGlobe(
         .setData({ type: "FeatureCollection", features });
       lastData = dataKey;
     }
-    historical?.update(props);
+    if (!ties) historical?.update(props);
     if (hover) label();
   }
   const lookup = new Map();
@@ -451,6 +475,7 @@ export function vectorGlobe(
       paint();
       map.on("mousemove", (e) => {
         if (map.isMoving()) return;
+        if (ties) return ties.move(e.point, countryAt(e.point), tip);
         if (historical) territory = historical.nameAt(e.point);
         mark(countryAt(e.point)?.id || "");
         if (historical) {
@@ -463,9 +488,23 @@ export function vectorGlobe(
         tip.style.left = `${Math.min(innerWidth - 225, e.point.x + 16)}px`;
         tip.style.top = `${Math.min(innerHeight - 48, e.point.y + 15)}px`;
       });
-      map.on("mouseout", () => mark(""));
-      map.on("movestart", () => mark(""));
+      function leave() {
+        ties?.leave();
+        mark("");
+        tip.hidden = true;
+      }
+      map.on("mouseout", leave);
+      map.on("movestart", leave);
       map.on("click", (e) => {
+        if (
+          ties &&
+          !props.placing &&
+          !e.originalEvent?.shiftKey &&
+          ties.click(e.point)
+        ) {
+          tip.hidden = true;
+          return;
+        }
         const c = countryAt(e.point);
         if (c) choose(c, e.lngLat.wrap().toArray());
       });
@@ -525,6 +564,7 @@ export function vectorGlobe(
     dispose() {
       pending?.abort();
       dead = true;
+      tip.classList.remove("tiesTip");
       clearTimeout(timer);
       tip.hidden = true;
       map.remove();

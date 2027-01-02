@@ -124,11 +124,17 @@ try {
       window.testMap.getBearing(),
     ]);
   await button("XXᵉ siècle");
-  assert.equal(await p.locator(".years button").count(),30);
+  assert.equal(await p.locator(".years button").count(), 30);
   await button("1000–1800");
   assert.deepEqual(calls, []);
   let first;
-  for (const year of [1000, 1200, 1400, 1492, 1530, 1600, 1650, 1700, 1715, 1783, 1800, 1815, 1878, 1880, 1886, 1890, 1895, 1898, 1899, 1900, 1905, 1910, 1914, 1918, 1919, 1920, 1925, 1930, 1933, 1938, 1939, 1940, 1942, 1945, 1947, 1950, 1955, 1960, 1962, 1965, 1970, 1975, 1980, 1985, 1989, 1991, 1992, 1994, 1995, 2000]) {
+  for (const year of [
+    1000, 1200, 1400, 1492, 1530, 1600, 1650, 1700, 1715, 1783, 1800, 1815,
+    1878, 1880, 1886, 1890, 1895, 1898, 1899, 1900, 1905, 1910, 1914, 1918,
+    1919, 1920, 1925, 1930, 1933, 1938, 1939, 1940, 1942, 1945, 1947, 1950,
+    1955, 1960, 1962, 1965, 1970, 1975, 1980, 1985, 1989, 1991, 1992, 1994,
+    1995, 2000,
+  ]) {
     await button(year === 1000 ? "1000" : "Carte suivante");
     await p.getByText("Monde en " + year, { exact: true }).waitFor();
     await p.waitForFunction(
@@ -165,8 +171,12 @@ try {
     ),
     "visible",
   );
-  assert.equal(calls.filter(s => s.endsWith("shared.bin")).length, 1);
-  for (const pack of ["world", "early", "late"]) assert.equal(calls.filter(s => s.endsWith("/" + pack + ".bin")).length, 1);
+  assert.equal(calls.filter((s) => s.endsWith("shared.bin")).length, 1);
+  for (const pack of ["world", "early", "late"])
+    assert.equal(
+      calls.filter((s) => s.endsWith("/" + pack + ".bin")).length,
+      1,
+    );
   assert.equal(
     await p.evaluate(() =>
       testMap.getConfigProperty("basemap", "showPlaceLabels"),
@@ -177,18 +187,120 @@ try {
   await button("XIXᵉ siècle");
   await p.locator(".europeMaps summary").click();
   await button("1848");
-  await p.getByText("Europe en 1848", {exact:true}).waitFor();
+  await p.getByText("Europe en 1848", { exact: true }).waitFor();
   await button("Carte suivante");
-  await p.getByText("Europe en 1850", {exact:true}).waitFor();
-  assert.equal(calls.filter(s=>s.endsWith("europe.bin")).length,1);
-  assert.deepEqual(await camera(),first);
+  await p.getByText("Europe en 1850", { exact: true }).waitFor();
+  assert.equal(calls.filter((s) => s.endsWith("europe.bin")).length, 1);
+  assert.deepEqual(await camera(), first);
   await button("Monde actuel");
+  await button("Toutes les périodes");
+  await button("Progression");
+  await button("XXᵉ siècle");
+  await button("1914");
+  await p.getByText("Monde en 1914", { exact: true }).waitFor();
+  assert.ok(!calls.includes("/epochs/relations.js"));
+  await button("Monde en 1914");
+  await button("Puissances et occupations · 1914");
+  await p.locator(".tiesPanel").waitFor();
+  const idle = () =>
+    p.waitForFunction(
+      () =>
+        testMap.isSourceLoaded("epoch-land") &&
+        testMap.isSourceLoaded("ties-sites") &&
+        !testMap.isMoving(),
+    );
+  await idle();
+  const startView = await camera();
+  const panel = p.locator(".tiesPanel");
+  const point = async (lngLat) =>
+    p.evaluate((pos) => {
+      const { x, y } = testMap.project(pos);
+      return [x, y];
+    }, lngLat);
+  const move = async (pos) => {
+    await p.mouse.move(...(await point(pos)));
+    await p.locator("#tip").waitFor();
+    return p.locator("#tip").innerText();
+  };
+  const click = async (pos) => p.mouse.click(...(await point(pos)));
+  const lit = () =>
+    p.evaluate(() =>
+      testMap
+        .getSource("epoch-land")
+        .serialize()
+        .data.features.filter(
+          (f) =>
+            testMap.getFeatureState({ id: f.id, source: "epoch-land" }).lit,
+        )
+        .map((f) => f.properties.name),
+    );
+  await p.evaluate(() => testMap.jumpTo({ center: [2, 38], zoom: 3 }));
+  await idle();
+  assert.match(await move([2, 47]), /France/);
+  assert.ok((await lit()).includes("Tunisie"));
+  await click([2, 47]);
+  await panel.getByText("France", { exact: true }).first().waitFor();
+  await move([14, 51]);
+  assert.ok((await lit()).includes("Tunisie"));
+  await p.keyboard.press("Escape");
+  assert.deepEqual(await lit(), []);
+  await button("Empire du Japon");
+  assert.ok((await lit()).includes("Corée"));
+  await panel.getByRole("button", { name: /^Corée/ }).click();
+  await idle();
+  assert.match(await move([127.6, 37.8]), /Annexée en 1910/);
+  await p.keyboard.press("Escape");
+  await p.evaluate(() =>
+    testMap.jumpTo({ center: [-96.134, 19.193], zoom: 4 }),
+  );
+  await idle();
+  assert.match(await move([-96.134, 19.193]), /Veracruz/);
+  assert.ok(!(await lit()).includes("Mexique"));
+  await click([-96.134, 19.193]);
+  assert.ok((await lit()).includes("Philippines"));
+  await p.keyboard.press("Escape");
+  await panel.getByText("Occupations militaires").click();
+  await panel.getByRole("button", { name: /^Rhodes/ }).click();
+  await idle();
+  assert.ok((await lit()).includes("Royaume d’Italie"));
+  assert.match(await move([28.224, 36.443]), /Occupation militaire/);
+  const v = await camera();
+  await button("Revenir aux frontières de 1914");
+  await panel.waitFor({ state: "detached" });
+  assert.deepEqual(await camera(), v);
+  assert.equal(
+    await p.evaluate(() => !!testMap.getSource("ties-sites")),
+    false,
+  );
+  assert.equal(
+    await p
+      .getByRole("button", { name: "Progression" })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  await button("Monde en 1914");
+  await button("Puissances et occupations · 1914");
+  await panel.waitFor();
+  assert.equal(calls.filter((s) => s.endsWith("/1914.bin")).length, 2);
+  await button("Carte suivante");
+  await p.getByText("Monde en 1918", { exact: true }).waitFor();
+  assert.equal(await panel.count(), 0);
+  await button("Monde actuel");
+  assert.equal(
+    await p.evaluate(() => !!testMap.getSource("epoch-land")),
+    false,
+  );
+  assert.deepEqual(errors, []);
+  console.log("OK relations", startView);
   await p.locator(".discovery b").click();
-  await p.locator(".noteMap").getByText("Carte de 1815 · 3 ans après").waitFor();
+  await p
+    .locator(".noteMap")
+    .getByText("Carte de 1815 · 3 ans après")
+    .waitFor();
   await p.locator(".noteMap").click();
   await p.getByText("Monde en 1815", { exact: true }).waitFor();
   await p.locator(".noteMap").click();
-  await p.locator("aside").getByTitle("Fermer", {exact: true}).click();
+  await p.locator("aside").getByTitle("Fermer", { exact: true }).click();
   await button("Toutes les périodes");
   fail = true;
   await button("1815");
