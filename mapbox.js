@@ -71,6 +71,42 @@ export function vectorGlobe(
     new mapboxgl.AttributionControl({ compact: true }),
     "bottom-left",
   );
+  let historical,
+    shared,
+    pending,
+    territory = "";
+  function resetEpoch() {
+    pending?.abort();
+    pending = undefined;
+    shared = undefined;
+    historical?.dispose();
+    historical = undefined;
+    territory = "";
+    mark("");
+    tip.hidden = true;
+  }
+  async function setEpoch(year) {
+    if (!year) {
+      resetEpoch();
+      return;
+    }
+    if (!loaded || dead) throw Error("Globe en cours de chargement");
+    pending?.abort();
+    const job = new AbortController();
+    pending = job;
+    const path = "/epochs/atlas.js";
+    const plugin = await import(/* @vite-ignore */ path);
+    if (job.signal.aborted) return;
+    const data = await plugin.prepare(year, job.signal, shared);
+    if (dead || job.signal.aborted) return;
+    pending = undefined;
+    territory = "";
+    mark("");
+    shared = data.common;
+    if (historical) historical.replace(data);
+    else historical = plugin.mount(map, data, lookup, steps);
+    historical.update(props);
+  }
   let props = {},
     loaded = false,
     dead = false,
@@ -167,16 +203,22 @@ export function vectorGlobe(
         .setData({ type: "FeatureCollection", features });
       lastData = dataKey;
     }
+    historical?.update(props);
     if (hover) label();
   }
   const lookup = new Map();
   for (const c of countries) if (!lookup.has(c.id)) lookup.set(c.id, c);
   function label() {
     const n = props.counts?.[hover] || 0;
-    tip.textContent = `${lookup.get(hover).n} · ${n} fiche${n > 1 ? "s" : ""}`;
+    tip.textContent =
+      (territory ? territory + " · Aujourd’hui, " : "") +
+      `${lookup.get(hover).n} · ${n} fiche${n > 1 ? "s" : ""}`;
   }
   function mark(id) {
-    if (id === hover) return;
+    if (id === hover) {
+      if (!id) tip.hidden = true;
+      return;
+    }
     hover = id;
     tip.hidden = !id;
     map.getCanvas().style.cursor = id ? "pointer" : "";
@@ -409,7 +451,15 @@ export function vectorGlobe(
       paint();
       map.on("mousemove", (e) => {
         if (map.isMoving()) return;
+        if (historical) territory = historical.nameAt(e.point);
         mark(countryAt(e.point)?.id || "");
+        if (historical) {
+          if (hover) label();
+          else {
+            tip.hidden = !territory;
+            tip.textContent = territory;
+          }
+        }
         tip.style.left = `${Math.min(innerWidth - 225, e.point.x + 16)}px`;
         tip.style.top = `${Math.min(innerHeight - 48, e.point.y + 15)}px`;
       });
@@ -450,6 +500,7 @@ export function vectorGlobe(
     });
   }
   return {
+    setEpoch,
     update(p) {
       props = p;
       paint();
@@ -472,6 +523,7 @@ export function vectorGlobe(
       });
     },
     dispose() {
+      pending?.abort();
       dead = true;
       clearTimeout(timer);
       tip.hidden = true;

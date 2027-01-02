@@ -932,3 +932,80 @@ main:has(.startup) .time {
   background: var(--wash);
   font-size: 13px;
 }
+
+/* Optional historical atlas */
+.time:has(.epochBack) {
+  display: flex;
+  gap: 5px;
+  white-space: nowrap;
+}
+.time .epochBack {
+  color: var(--accent);
+  gap: 6px;
+  padding: 10px 14px;
+  font-size: 12px;
+}
+.epochBack svg {
+  width: 14px;
+}
+.period:has(.epochPanel) {
+  max-height: calc(100vh - 128px);
+  overflow: auto;
+  max-width: 94vw;
+}
+.epochPanel {
+  margin: 12px 0 16px;
+  padding: 14px 0;
+  border-block: 1px solid var(--line);
+}
+.epochPanel small {
+  color: var(--accent);
+  letter-spacing: 0.12em;
+}
+.epochPanel p {
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 7px 0 0;
+}
+.epochPanel a {
+  color: var(--accent);
+}
+.years {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  margin: 12px 0 8px;
+}
+.years button {
+  padding: 9px 0;
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.years button.active {
+  border-color: var(--accent);
+}
+.epochFilter {
+  display: block;
+  margin-bottom: 12px;
+}
+.time .stepYear {
+  padding: 10px;
+  color: var(--accent);
+}
+.time .stepYear:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+@media (max-width: 1240px) {
+  main:has(.epochBack) .discovery {
+    display: none;
+  }
+  .time:has(.epochBack) button {
+    padding: 10px 8px;
+    gap: 4px;
+  }
+}

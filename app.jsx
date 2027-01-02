@@ -30,6 +30,7 @@ import {
   ChevronUp,
   ChevronDown,
   ChevronRight,
+  ChevronLeft,
   BookOpen,
   CalendarDays,
   Brain,
@@ -255,6 +256,7 @@ function CachePanel({ managing, configure, draft, sync, refresh }) {
     </section>
   );
 }
+const epochs = [1800, 1815, 1914, 1945, 1960];
 function App() {
   const boot = useRef(),
     snapshot = useRef(),
@@ -354,6 +356,9 @@ function App() {
     [q, Q] = state(""),
     [wide, W] = state(0),
     [filter, T] = state(false),
+    [trial, setTrial] = state(() => localStorage["orbis.epochs"] !== "hidden"),
+    [epoch, setEpoch] = state(0),
+    [loadingYear, setLoadingYear] = state(0),
     [range, R] = state(["", ""]),
     [globeMode, setGlobeMode] = state("Exploration"),
     [hist, H] = state(JSON.parse(localStorage.hist || "[]")),
@@ -367,6 +372,32 @@ function App() {
     [quiz, B] = state([0, false, 0]),
     [conflict, K] = state(),
     [featured, J] = state(0);
+  const actionId = useRef(0);
+  const allowTrial = mapActive && !local;
+  async function travel(year) {
+    T(false);
+    const engineNow = engine.current;
+    const action = ++actionId.current;
+    if (!year) {
+      engineNow?.setEpoch?.(0);
+      setEpoch(0);
+      setLoadingYear(0);
+      return;
+    }
+    if (!engineNow?.setEpoch) return notify("Attends le chargement de Mapbox.");
+    setLoadingYear(year);
+    try {
+      await engineNow.setEpoch(year);
+      if (action === actionId.current) setEpoch(year);
+    } catch {
+      if (action !== actionId.current) return;
+      engineNow.setEpoch(0);
+      setEpoch(0);
+      notify("Carte historique indisponible · retour au monde actuel");
+    } finally {
+      if (action === actionId.current) setLoadingYear(0);
+    }
+  }
   const engine = useRef(),
     stack = useRef([]),
     revision = useRef(),
@@ -837,6 +868,9 @@ function App() {
       }
     }
     return () => {
+      actionId.current++;
+      setEpoch(0);
+      setLoadingYear(0);
       engine.current?.dispose();
       engine.current = undefined;
       tip.hidden = true;
@@ -846,6 +880,10 @@ function App() {
     engine.current?.update({
       counts,
       mode: globeMode,
+      links:
+        epoch && globeMode === "Progression"
+          ? list.map((x) => x.countries)
+          : undefined,
       selected: placing
         ? draft.values.countries
         : a?.countries || (country ? [country.id] : []),
@@ -1382,7 +1420,11 @@ function App() {
                 })
                 .join(" · ")}
             >
-              <div>Fiches par pays</div>
+              <div>
+                {epoch
+                  ? "Fiches par territoire · estimation"
+                  : "Fiches par pays"}
+              </div>
               <div className="ramp">
                 {steps.map(({ min, color }, i) => (
                   <span key={min} style={{ background: color }}>
@@ -1417,13 +1459,49 @@ function App() {
         </fieldset>
       )}
       <div className={`time ${country ? "left" : ""}`}>
+        {(epoch > 0 || loadingYear > 0) && (
+          <button
+            type="button"
+            className="glass epochBack"
+            title="Revenir au monde actuel"
+            onClick={() => travel(0)}
+          >
+            Monde actuel <X />
+          </button>
+        )}
+        {epoch > 0 && (
+          <button
+            type="button"
+            className="glass stepYear"
+            aria-label="Carte précédente"
+            disabled={!!loadingYear || epoch === epochs[0]}
+            onClick={() => travel(epochs[epochs.indexOf(epoch) - 1])}
+          >
+            <ChevronLeft />
+          </button>
+        )}
         <button type="button" className="glass" onClick={() => T(!filter)}>
           <Clock3 />
-          {active
-            ? `${range[0] || "…"} — ${range[1] || "…"}`
-            : "Toutes les périodes"}
+          {loadingYear
+            ? `Chargement · ${loadingYear}…`
+            : epoch
+              ? `Monde en ${epoch}${active ? " · Filtré" : ""}`
+              : active
+                ? `${range[0] || "…"} — ${range[1] || "…"}`
+                : "Toutes les périodes"}
           {filter ? <ChevronDown /> : <ChevronUp />}
         </button>
+        {epoch > 0 && (
+          <button
+            type="button"
+            className="glass stepYear"
+            aria-label="Carte suivante"
+            disabled={!!loadingYear || epoch === epochs.at(-1)}
+            onClick={() => travel(epochs[epochs.indexOf(epoch) + 1])}
+          >
+            <ChevronRight />
+          </button>
+        )}
       </div>
       {!mapActive && (
         <div className="credit">Frontières actuelles · Natural Earth</div>
@@ -1622,6 +1700,65 @@ function App() {
             <h2>Frise historique</h2>
             <Icon i={X} t="Fermer la frise" action={() => T(false)} />
           </div>
+          {allowTrial && trial && (
+            <section className="epochPanel">
+              <div className="row">
+                <strong>Frontières historiques</strong>
+                <small>Essai</small>
+              </div>
+              <fieldset
+                className="years"
+
+                aria-label="Année de la carte"
+              >
+                {epochs.map((y) => (
+                  <button
+                    type="button"
+                    key={y}
+                    aria-pressed={epoch === y}
+                    className={epoch === y ? "active" : ""}
+                    onClick={() => travel(y)}
+                  >
+                    {y}
+                  </button>
+                ))}
+              </fieldset>
+              <p aria-live="polite">
+                {loadingYear
+                  ? `Chargement de la carte de ${loadingYear}…`
+                  : epoch
+                    ? {
+                        1800: "À la veille des guerres napoléoniennes",
+                        1815: "L’Europe du congrès de Vienne",
+                        1914: "Les grands empires européens",
+                        1945: "L’Allemagne sous occupation alliée",
+                        1960: "Le temps des décolonisations",
+                      }[epoch]
+                    : "Choisis une carte sans modifier le filtre des fiches."}
+              </p>
+              {(epoch > 0 || loadingYear > 0) && (
+                <>
+                  <p>
+                    Tracés indicatifs · fond moderne ·{" "}
+                    <a
+                      href="/epochs/NOTICE.txt"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Historical Basemaps
+                    </a>
+                  </p>
+                  <p>
+                    Un clic ouvre le pays actuel. Les fiches sont situées au
+                    point de repère de chaque pays actuel.
+                  </p>
+                </>
+              )}
+            </section>
+          )}
+          {allowTrial && trial && (
+            <strong className="epochFilter">Filtrer les fiches</strong>
+          )}
           {["De", "À"].map((l, i) => (
             <label key={l}>
               {l}
@@ -1797,6 +1934,23 @@ function App() {
                   pays selon le nombre de fiches. Connaissances affiche des
                   points qui s’estompent au zoom.
                 </p>
+                {allowTrial && (
+                  <button
+                    type="button"
+                    className="active"
+                    aria-pressed={trial}
+                    onClick={() => {
+                      travel(0);
+                      localStorage["orbis.epochs"] = trial
+                        ? "hidden"
+                        : "visible";
+                      setTrial(!trial);
+                    }}
+                  >
+                    {trial ? "Masquer" : "Afficher"} l’essai des frontières
+                    historiques
+                  </button>
+                )}
                 {mapError && (
                   <p role="alert">
                     {mapError} Le globe local reste disponible.

@@ -1,0 +1,192 @@
+import { chromium } from "playwright-core";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const b = await chromium.launch({
+  executablePath: process.env.CHROME || "/usr/bin/chromium",
+  args: ["--enable-unsafe-swiftshader"],
+});
+const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+p.setDefaultTimeout(18000);
+// Local MVT test tile. One rectangular polygon with MX, worldview all, disputed false.
+const fixture = Buffer.from(
+  "Gm54AgoSY291bnRyeV9ib3VuZGFyaWVzEhwIARIGAAABAQICGAMiDgkAABqAQAAAgED/PwAPGgppc29fMzE2Nl8xGgl3b3JsZHZpZXcaCGRpc3B1dGVkIgQKAk1YIgUKA2FsbCIHCgVmYWxzZSiAIA==",
+  "base64",
+);
+let fail = false;
+const calls = [];
+const testStyle = {
+  version: 8,
+  imports: [
+    {
+      id: "basemap",
+      url: "",
+      data: {
+        version: 8,
+        sources: {},
+        layers: [],
+        schema: {
+          showAdminBoundaries: { type: "boolean", default: true },
+          showPlaceLabels: { type: "boolean", default: true },
+        },
+      },
+    },
+  ],
+  sources: {},
+  glyphs: "https://tests.invalid/{fontstack}/{range}.pbf",
+  layers: [
+    {
+      id: "background",
+      type: "background",
+      paint: { "background-color": "#124461" },
+    },
+  ],
+};
+const errors = [];
+p.on("pageerror", (err) => errors.push(err.stack.slice(0, 800)));
+p.on("console", (e) => {
+  if (e.type() === "error" && !fail) errors.push(e.text().slice(0, 300));
+});
+await p.route("**/*", async (r) => {
+  const u = new URL(r.request().url());
+  if (u.pathname === "/api/mapbox")
+    return r.fulfill({ json: { token: "pk.test.test" } });
+  if (u.pathname === "/api")
+    return r.fulfill({
+      json: {
+        rev: "test",
+        files: {
+          "fiches/test.md":
+            "---\nid: test\ntitle: Test Atlas\ncountries: [FR, US]\n---\n## Texte\nTest",
+        },
+      },
+    });
+  if (u.pathname.startsWith("/epochs/")) {
+    calls.push(u.pathname);
+    if (fail) return r.fulfill({ status: 503 });
+    if (u.pathname.endsWith(".js"))
+      return r.fulfill({
+        contentType: "text/javascript",
+        body: readFileSync("dist" + u.pathname, "utf8").replace(
+          "const { areas, labels }",
+          "window.testMap=map;const { areas, labels }",
+        ),
+      });
+    return r.fulfill({
+      body: readFileSync("dist" + u.pathname),
+      contentType: "application/octet-stream",
+    });
+  }
+  if (u.hostname === "orbis.test")
+    return r.fulfill({
+      contentType: "text/html",
+      body: readFileSync("dist/index.html"),
+    });
+  if (u.pathname.includes("/styles/v1/"))
+    return r.fulfill({
+      status: 200,
+      json: testStyle,
+    });
+  if (u.host === "tests.invalid" && /^\/\d+\//.test(u.pathname))
+    return r.fulfill({ body: fixture, contentType: "application/x-protobuf" });
+  if (u.pathname.endsWith(".json"))
+    return r.fulfill({
+      json: {
+        tilejson: "2.0.0",
+        tiles: ["https://tests.invalid/{z}/{x}/{y}.pbf"],
+        minzoom: 0,
+        maxzoom: 4,
+        vector_layers: [
+          {
+            id: "country_boundaries",
+            fields: {
+              iso_3166_1: "String",
+              worldview: "String",
+              disputed: "String",
+            },
+          },
+        ],
+      },
+    });
+  return r.fulfill({ status: 204 });
+});
+try {
+  await p.goto("https://orbis.test/");
+  await p.locator("header .syncLabel.ok").waitFor();
+  const canvas = await p.locator("#vector-map canvas").elementHandle();
+  const button = (name) => p.getByRole("button", { name, exact: true }).click();
+  await button("Toutes les périodes");
+  await p.locator(".years").waitFor();
+  assert.deepEqual(calls, []);
+  const camera = () =>
+    p.evaluate(() => [
+      window.testMap.getZoom(),
+      window.testMap.getCenter().toArray(),
+      window.testMap.getBearing(),
+    ]);
+  let first;
+  for (const year of [1815, 1800, 1914, 1945, 1960]) {
+    if (year === 1815) await button(String(year));
+    else await button(year === 1800 ? "Carte précédente" : "Carte suivante");
+    if (year === 1914) {
+      await p.getByText("Monde en 1815", { exact: true }).waitFor();
+      await button("Carte suivante");
+    }
+    await p.getByText("Monde en " + year, { exact: true }).waitFor();
+    await p.waitForFunction(
+      () =>
+        window.testMap?.getLayer("epoch-border") &&
+        window.testMap.isSourceLoaded("epoch-land") &&
+        testMap.querySourceFeatures("epoch-land").length > 0,
+    );
+    assert.equal(
+      await p.evaluate(() =>
+        testMap.getConfigProperty("basemap", "showAdminBoundaries"),
+      ),
+      false,
+    );
+    first ??= await camera();
+    assert.deepEqual(await camera(), first);
+    console.log(
+      year,
+      await p.evaluate(() => testMap.querySourceFeatures("epoch-land").length),
+    );
+  }
+  for (const name of ["Progression", "Connaissances", "Exploration"])
+    await button(name);
+  await button("Monde actuel");
+  assert.ok(await canvas.evaluate((el) => el.isConnected));
+  assert.deepEqual(await camera(), first);
+  assert.equal(
+    await p.evaluate(() => !!testMap.getSource("epoch-land")),
+    false,
+  );
+  assert.equal(
+    await p.evaluate(() =>
+      testMap.getLayoutProperty("atlas-progress", "visibility"),
+    ),
+    "visible",
+  );
+  assert.equal(calls.filter((s) => s.endsWith("shared.bin")).length, 1);
+  assert.equal(
+    await p.evaluate(() =>
+      testMap.getConfigProperty("basemap", "showPlaceLabels"),
+    ),
+    true,
+  );
+  await button("Toutes les périodes");
+  fail = true;
+  await button("1815");
+  await p.getByText(/Carte historique indisponible/).waitFor();
+  await p.getByTitle("Cartographie Mapbox").click();
+  await p.getByText(/Masquer l’essai/).click();
+  const n = calls.length;
+  await p.reload();
+  await button("Toutes les périodes");
+  assert.equal(await p.locator(".years").count(), 0);
+  assert.equal(calls.length, n);
+  assert.deepEqual(errors, []);
+  console.log("OK", calls);
+} finally {
+  console.log(errors);
+  await b.close();
+}

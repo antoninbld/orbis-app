@@ -1,0 +1,7 @@
+Orbis — frontières historiques, essai cartographique
+Données dérivées de Historical Basemaps, aourednik et contributeurs
+https://github.com/aourednik/historical-basemaps/tree/2bc211ee968eef5706857a171e68c199ae47c80f
+Fichiers geojson/world_{1800,1815,1914,1945,1960}.geojson
+Licence du dépôt source conservée pour ces données transformées et leur générateur : GPL-3.0, voir LICENSE.txt.
+Modifications Orbis : extraction des entités nommées, adaptation des libellés, arrondi des coordonnées, calcul des points d’étiquetage et regroupement des géométries identiques. Générateur disponible ici dans build.mjs. Pour reproduire les fichiers .bin dans un répertoire vide, installer polylabel@2.1.0 puis lancer node build.mjs avec Node 24.
+Les intervalles ne valent que pour les cinq millésimes documentés. Les limites, les zones culturelles et les noms fournis sont indicatifs. Les territoires non renseignés restent sans contours propres. Le fond physique et les infrastructures restent contemporains.
