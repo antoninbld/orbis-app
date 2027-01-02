@@ -1,4 +1,6 @@
-import { readBatches } from "./loading.js";
+import Media from "./Media.jsx";
+import { changesSince, savedSnapshot } from "./delta.js";
+import * as device from "./device.js";
 import { vectorGlobe } from "./mapbox.js";
 import { validToken, tokenKey } from "./map-config.js";
 import { steps } from "./palette.js";
@@ -168,7 +170,98 @@ function validate(p, v) {
     }
   }
 }
+function CachePanel({ managing, configure, draft, sync, refresh }) {
+  const cache = React.useSyncExternalStore(device.subscribe, device.status);
+  return (
+    <section className="deviceCache">
+      <h3>Sur cet ordinateur</h3>
+      <label>
+        <input
+          type="checkbox"
+          checked={cache.enabled}
+          disabled={managing}
+          onChange={(e) => configure(e.target.checked)}
+        />{" "}
+        Mémoriser ma bibliothèque dans ce navigateur
+      </label>
+      <p>
+        {cache.enabled
+          ? "Les textes restent sur cet appareil. Sur un ordinateur partagé, décoche cette option pour effacer la copie."
+          : "Copie désactivée. Les données GitHub sont conservées."}
+      </p>
+      {cache.warning && <p role="alert">{cache.warning}</p>}
+      {cache.enabled && (
+        <>
+          <strong>
+            {(cache.bytes / 1048576).toLocaleString("fr-FR", {
+              maximumFractionDigits: 2,
+            })}{" "}
+            Mio · {cache.count} {cache.count > 1 ? "médias" : "média"} en cache
+          </strong>
+          <p>
+            {cache.stamp
+              ? "Copie enregistrée le " +
+                new Date(cache.stamp).toLocaleString("fr-FR")
+              : "Aucune copie enregistrée"}
+            <br />
+            Images et PDF à la demande · limite de 128 Mio pour les médias.
+            {cache.persistent === true && (
+              <>
+                <br />
+                Stockage persistant accordé par le navigateur.
+              </>
+            )}
+            {cache.persistent === false && (
+              <>
+                <br />
+                Le navigateur peut libérer cet espace si nécessaire.
+              </>
+            )}
+          </p>
+          <div className="cacheActions">
+            <button
+              type="button"
+              disabled={
+                managing ||
+                !!draft ||
+                ["reading", "writing", "offline", "conflict"].includes(sync)
+              }
+              onClick={() => refresh(true)}
+            >
+              Reconstruire le cache
+            </button>
+            <button
+              type="button"
+              disabled={managing}
+              onClick={() => {
+                if (
+                  confirm(
+                    "Effacer la copie de ce navigateur et désactiver le cache ? Tes fiches sur GitHub seront conservées.",
+                  )
+                )
+                  configure(false);
+              }}
+            >
+              Effacer la copie locale
+            </button>
+          </div>
+        </>
+      )}
+      <p>
+        Sur un nouvel ordinateur, ouvre la même adresse Cloudflare et
+        connecte-toi. Seuls les changements confirmés sur GitHub seront
+        disponibles.
+      </p>
+    </section>
+  );
+}
 function App() {
+  const boot = useRef(),
+    snapshot = useRef(),
+    verified = useRef(false);
+
+  const [delta, setDelta] = state("");
+  const [managing, manage] = state(false);
   const [cloudToken, setCloudToken] = state(local ? "" : null);
   const preference = "orbis.mapbox.mode";
   const [mode, setMode] = state(
@@ -183,12 +276,15 @@ function App() {
     if (local) return;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 6000);
-    fetch("/api/mapbox", {
+    boot.current = fetch("/api/mapbox", {
       cache: "no-store",
       redirect: "error",
       signal: controller.signal,
     })
-      .then((r) => (r.ok ? r.json() : {}))
+      .then((r) => {
+        if (r.ok) device.identify(r.headers.get("X-Orbis-Scope"));
+        return r.ok ? r.json() : {};
+      })
       .then((data) => setCloudToken(validToken(data.token) ? data.token : ""))
       .catch(() => setCloudToken(""))
       .finally(() => clearTimeout(timeout));
@@ -234,6 +330,7 @@ function App() {
   const generation = useRef(0),
     failedWrite = useRef(false);
   function confirmed() {
+    verified.current = true;
     if (local) return;
     failedWrite.current = false;
     report("");
@@ -324,22 +421,46 @@ function App() {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => msg(""), 3500);
   };
-  function install(data) {
+  function install(data, cached = false, rebuild = false) {
     for (const [p, v] of Object.entries(data.files)) validate(p, v);
+    if (!local && !cached) {
+      const prev = snapshot.current?.hashes;
+      if (data.hashes) {
+        const paths = Object.keys(data.hashes);
+        const changed = paths.filter((p) => prev?.[p] !== data.hashes[p]);
+        const removed = Object.keys(prev || {}).filter(
+          (p) => !data.hashes[p],
+        ).length;
+        const added = changed.filter((p) => !prev?.[p]).length;
+        const summary = [
+          [added, "ajout"],
+          [changed.length - added, "modification"],
+          [removed, "suppression"],
+        ]
+          .filter(([n]) => n)
+          .map(([n, label]) => `${n} ${label}${n > 1 ? "s" : ""}`)
+          .join(" · ");
+        setDelta(
+          rebuild
+            ? "Relecture complète de GitHub"
+            : prev
+              ? summary || "Aucun changement"
+              : "Premier chargement terminé",
+        );
+        void device.remember(data, rebuild);
+      }
+    }
+    snapshot.current = data;
     revision.current = data.rev;
     store.current = data.files;
     update(data.files);
   }
   const editingCountry = modal === "country-cover" || modal === "country-info";
-  async function refresh() {
+  async function refresh(rebuild = false) {
     if (current.current.editingCountry) return;
     if (busy.current || current.current.conflict) return;
-    if (!local && !navigator.onLine) {
+    if (!local && !navigator.onLine && store.current) {
       setSync("offline");
-      if (!store.current) {
-        setLibrary(-1);
-        msg("Hors connexion · bibliothèque indisponible");
-      }
       return;
     }
     const initial = !store.current;
@@ -347,11 +468,24 @@ function App() {
     const attempt = ++generation.current;
     if (!local) setSync("reading");
     try {
+      if (initial && !local && !rebuild) {
+        await boot.current;
+        const copy = await device.restore();
+        if (attempt !== generation.current) return;
+        if (copy) {
+          try {
+            install(copy, true);
+            setLibrary(65);
+          } catch {
+            notify("Copie locale invalide. Lecture depuis GitHub…");
+          }
+        }
+      }
       const data = local
         ? { files: (await get(key)) || demo(), rev: 1 }
         : await request(
             undefined,
-            initial
+            initial && !store.current
               ? (count, total) => {
                   if (attempt === generation.current)
                     setLibrary((v) =>
@@ -362,9 +496,10 @@ function App() {
                     );
                 }
               : undefined,
+            rebuild,
           );
       if (attempt !== generation.current) return;
-      if (!store.current || revision.current !== data.rev) {
+      if (rebuild || !store.current || revision.current !== data.rev) {
         if (store.current && current.current.draft) {
           setSync("conflict");
           K({
@@ -386,7 +521,7 @@ function App() {
           });
           return;
         }
-        install(data);
+        install(data, false, rebuild);
       }
       if (initial) setLibrary(65);
       if (failedWrite.current) setSync("error");
@@ -394,12 +529,12 @@ function App() {
       msg("");
     } catch (e) {
       if (attempt !== generation.current) return;
-      if (initial) setLibrary(-1);
+      if (initial && !store.current) setLibrary(-1);
       failed(e);
       msg(`Lecture impossible · ${e.message}`);
     }
   }
-  async function request(body, onProgress) {
+  async function request(body, onProgress, rebuild = false) {
     const send = async (url) => {
       const res = await fetch(url, {
         method: body ? "POST" : "GET",
@@ -421,7 +556,7 @@ function App() {
     };
     const data = body
       ? await (await send("/api")).json()
-      : await readBatches(send, revision.current, onProgress);
+      : await changesSince(send, rebuild ? null : snapshot.current, onProgress);
     if (!data.rev) throw Error("Réponse GitHub incomplète");
     return data;
   }
@@ -446,7 +581,7 @@ function App() {
           if (files[k] !== next[k]) changes[k] = next[k] ?? null;
         try {
           const data = await request({ rev: revision.current, changes });
-          install({ files: next, rev: data.rev });
+          install(savedSnapshot(snapshot.current, next, data));
         } catch (e) {
           if (e.message !== "409") throw e;
           K({ remote: await request(), mine: next });
@@ -724,6 +859,7 @@ function App() {
     let k = src.replaceAll("%20", " ").replace(/^(\.\.\/|\.\/)/, "");
     if (!k.startsWith("medias/")) k = `medias/${k}`;
     const v = draft?.media[k] || files[k];
+    if (device.remote(v)) return v;
     return v
       ? "data:" +
           (k.endsWith(".pdf")
@@ -732,6 +868,28 @@ function App() {
           ";base64," +
           v
       : "";
+  }
+  async function exportZip(name, selection) {
+    try {
+      notify("Préparation des médias…");
+      download(name, archive(await device.materialize(selection)));
+      notify("Archive prête");
+      return true;
+    } catch {
+      notify("Export interrompu. Vérifie la connexion et les médias.");
+      return false;
+    }
+  }
+  async function pdf(e) {
+    const src = e.currentTarget.getAttribute("href");
+    if (!device.remote(src)) return;
+    e.preventDefault();
+    const name = e.currentTarget.download;
+    try {
+      download(name, await device.media(src));
+    } catch {
+      notify("PDF indisponible. Vérifie ta connexion.");
+    }
   }
   function star(x) {
     return (
@@ -756,7 +914,7 @@ function App() {
     return (
       <div key={x.id} className="card">
         <button type="button" onClick={() => open(x)}>
-          {url(x.cover) ? <img alt="" src={url(x.cover)} /> : <BookOpen />}
+          {url(x.cover) ? <Media alt="" src={url(x.cover)} /> : <BookOpen />}
           <span>
             <small>{dates(x)}</small>
             <b>{x.title}</b>
@@ -808,7 +966,11 @@ function App() {
               components={{
                 img: ({ src, alt }) =>
                   src?.endsWith(".pdf") ? (
-                    <a href={url(src)} download={src.split("/").pop()}>
+                    <a
+                      onClick={pdf}
+                      href={url(src)}
+                      download={src.split("/").pop()}
+                    >
                       Télécharger le PDF
                     </a>
                   ) : url(src) ? (
@@ -818,7 +980,7 @@ function App() {
                         aria-label="Agrandir"
                         onClick={() => Z(url(src))}
                       >
-                        <img alt={alt} src={url(src)} />
+                        <Media alt={alt} src={url(src)} />
                       </button>
                       {alt}
                     </span>
@@ -842,7 +1004,11 @@ function App() {
                       {children}
                     </button>
                   ) : href?.endsWith(".pdf") ? (
-                    <a href={url(href)} download={href.split("/").pop()}>
+                    <a
+                      onClick={pdf}
+                      href={url(href)}
+                      download={href.split("/").pop()}
+                    >
                       {children}
                     </a>
                   ) : (
@@ -1017,10 +1183,15 @@ function App() {
     );
   const [syncText, SyncIcon] = {
     ok: ["Synchronisé", CloudCheck],
-    reading: ["Vérification…", RefreshCw],
+    reading: [store.current ? "Actualisation…" : "Vérification…", RefreshCw],
     writing: ["Envoi…", RefreshCw],
     offline: ["Hors connexion", CloudOff],
-    error: ["Erreur de synchronisation", CloudAlert],
+    error: [
+      store.current && !failedWrite.current
+        ? "Copie locale · à vérifier"
+        : "Erreur de synchronisation",
+      CloudAlert,
+    ],
     conflict: ["Conflit", CloudAlert],
   }[sync] || ["GitHub", Cloud];
   const stamp = last?.toLocaleString("fr-FR");
@@ -1043,11 +1214,25 @@ function App() {
         files[`pays/${country.id}.json`],
       )
     : null;
+  async function configure(enabled) {
+    manage(true);
+    try {
+      await device.preference(enabled);
+      if (enabled && snapshot.current && verified.current)
+        await device.remember(snapshot.current);
+      else if (enabled) await refresh(true);
+    } catch {
+      notify("Impossible de modifier le stockage local.");
+    } finally {
+      manage(false);
+    }
+  }
   function editCountry(section) {
     if (!store.current || busy.current)
       return notify("Attends la fin du chargement de la bibliothèque.");
     generation.current++;
-    if (sync === "reading") setSync(failedWrite.current ? "error" : "ok");
+    if (sync === "reading")
+      setSync(failedWrite.current || !verified.current ? "error" : "ok");
     M(section === "cover" ? "country-cover" : "country-info");
   }
   const toggle = (k) =>
@@ -1154,7 +1339,7 @@ function App() {
           </div>
           <button type="button" onClick={() => open(featuredNote)}>
             {url(featuredNote.cover) && (
-              <img alt="" src={url(featuredNote.cover)} />
+              <Media alt="" src={url(featuredNote.cover)} />
             )}
             <span>
               <b>{featuredNote.title}</b>
@@ -1295,7 +1480,11 @@ function App() {
                       aria-label="Agrandir"
                       onClick={() => Z(url(a.cover))}
                     >
-                      <img alt={a.title} className="hero" src={url(a.cover)} />
+                      <Media
+                        alt={a.title}
+                        className="hero"
+                        src={url(a.cover)}
+                      />
                     </button>
                   )}
                   {features.length > 0 && (
@@ -1558,6 +1747,13 @@ function App() {
                     ? `${notes.length} fiche${notes.length === 1 ? "" : "s"}`
                     : "Bibliothèque non chargée"}{" "}
                   · Dépôt privé orbis-histoire
+                  {store.current && (
+                    <>
+                      <br />
+                      {Object.keys(counts).length} pays dans la période ·{" "}
+                      {Object.keys(files).filter(binary).length} médias au total
+                    </>
+                  )}
                 </p>
                 {sync === "offline" && (
                   <p>
@@ -1576,10 +1772,20 @@ function App() {
                   type="button"
                   className="active"
                   disabled={["reading", "writing", "offline"].includes(sync)}
-                  onClick={refresh}
+                  onClick={() => refresh()}
                 >
                   Vérifier maintenant
                 </button>
+                {delta && (
+                  <p className="cacheDelta">Dernière mise à jour · {delta}</p>
+                )}
+                <CachePanel
+                  managing={managing}
+                  configure={configure}
+                  draft={draft}
+                  sync={sync}
+                  refresh={refresh}
+                />
               </div>
             )}
             {modal === "Cartographie" && (
@@ -1705,7 +1911,8 @@ function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => download("Orbis.zip", archive(files))}
+                  disabled={!store.current}
+                  onClick={() => exportZip("Orbis.zip", files)}
                 >
                   <Download />
                   Exporter la bibliothèque
@@ -1723,7 +1930,7 @@ function App() {
                 Alamo (1903), carte du Mexique de 1847.{" "}
                 {local
                   ? "Les données sont conservées dans ce navigateur. Exportez régulièrement une sauvegarde ZIP."
-                  : "Stockage GitHub privé."}
+                  : "Dépôt GitHub privé. Gère la copie locale dans Synchronisation GitHub."}
               </p>
             )}
             {modal === "Options" && a && (
@@ -1742,17 +1949,15 @@ function App() {
                 <button
                   type="button"
                   onClick={() =>
-                    download(
+                    exportZip(
                       `${a.id}.zip`,
-                      archive(
-                        Object.fromEntries(
-                          Object.entries(files).filter(
-                            ([p]) =>
-                              p === path(a.id) ||
-                              p === geo(a.id) ||
-                              (binary(p) &&
-                                files[path(a.id)].includes(p.split("/").pop())),
-                          ),
+                      Object.fromEntries(
+                        Object.entries(files).filter(
+                          ([p]) =>
+                            p === path(a.id) ||
+                            p === geo(a.id) ||
+                            (binary(p) &&
+                              files[path(a.id)].includes(p.split("/").pop())),
                         ),
                       ),
                     )
@@ -1990,8 +2195,8 @@ function App() {
             ))}
             <button
               type="button"
-              onClick={() => {
-                download("brouillon.zip", archive(conflict.mine));
+              onClick={async () => {
+                if (!(await exportZip("brouillon.zip", conflict.mine))) return;
                 install(conflict.remote);
                 confirmed();
                 K(null);
@@ -2011,7 +2216,7 @@ function App() {
           className="overlay"
           onClick={() => Z(null)}
         >
-          <img alt="" className="zoom" src={zoom} />
+          <Media alt="" className="zoom" src={zoom} />
         </button>
       )}
       {loading && (

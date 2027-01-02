@@ -19,8 +19,16 @@ await p.route("**/*", async (r) => {
     return r.fulfill({
       json: {
         version: 8,
+        glyphs: "https://tiles.test/{fontstack}/{range}.pbf",
         sources: {},
         layers: [{ id: "background", type: "background" }],
+      },
+    });
+  if (u.pathname.includes("country-boundaries-v1.json"))
+    return r.fulfill({
+      json: {
+        tilejson: "2.2.0",
+        tiles: ["https://tiles.test/{z}/{x}/{y}.pbf"],
       },
     });
   if (u.host !== "orbis.test") return r.fulfill({ status: 204 });

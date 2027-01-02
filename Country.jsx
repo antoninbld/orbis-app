@@ -1,3 +1,4 @@
+import Media from "./Media.jsx";
 import { useEffect, useRef, useState, useMemo } from "react";
 import {
   Camera,
@@ -15,7 +16,7 @@ import "./country.css";
 
 function Banner({ country, src, position }) {
   return src ? (
-    <img
+    <Media
       alt={`Couverture de ${country.n}`}
       className="hero short"
       src={src}
@@ -376,7 +377,7 @@ export function CountryEditor({
                       onClick={() => choose(path)}
                       title={title}
                     >
-                      <img src={url(path)} alt="" loading="lazy" />
+                      <Media src={url(path)} alt="" loading="lazy" />
                       <span>{title}</span>
                       {values.cover === path && <Check />}
                     </button>

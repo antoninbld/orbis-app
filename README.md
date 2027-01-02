@@ -14,7 +14,17 @@ Par défaut le jeton Cloudflare est prioritaire. S’il est absent ou mal formé
 
 ## Synchronisation GitHub
 
-Sur la version privée, cliquer sur l’indicateur à côté du logo pour afficher la date et l’heure du dernier échange réussi de la session et vérifier la bibliothèque. Vérification automatique à l’ouverture, au retour au premier plan et à la reconnexion. L’éditeur signale un brouillon tant qu’il reste ouvert. Une écriture non confirmée nécessite de vérifier la fiche puis de réessayer si nécessaire. Conserver l’onglet ouvert en cas de coupure. Aucune file d’attente hors ligne. Pour tester avec une API simulée, lancer `npm run build` puis `node sync-test.mjs`.
+Sur la version privée, cliquer sur l’indicateur à côté du logo pour afficher la date et l’heure du dernier échange réussi de la session et vérifier la bibliothèque. Vérification automatique à l’ouverture, au retour au premier plan et à la reconnexion. L’éditeur signale un brouillon tant qu’il reste ouvert. Une écriture non confirmée nécessite de vérifier la fiche puis de réessayer si nécessaire. Conserver l’onglet ouvert en cas de coupure. Aucune file d’attente hors ligne. Pour tester avec une API simulée, lancer `npm run build` puis `node sync-test.mjs` et `node cache-test.mjs`.
+
+### Changement d’ordinateur
+
+Sur l’ancien ordinateur, enregistrer les brouillons et vérifier que GitHub a confirmé la synchronisation. Sur le nouveau, ouvrir la même adresse du Worker et se connecter avec le compte autorisé. Les fiches, les favoris, les profils de pays et la géographie sont relus depuis le dépôt privé. Les illustrations apparaissent à mesure de la consultation. Le jeton Mapbox du Worker reste disponible. Les réglages du navigateur et les brouillons non enregistrés ne sont pas transférés.
+
+### Sur cet ordinateur
+
+Le panneau de synchronisation permet de désactiver et vider la copie IndexedDB, activée par défaut, ou de la reconstruire. Le navigateur conserve les textes validés et jusqu’à 128 Mio de médias, en retirant d’abord les moins récemment consultés. L’espace indiqué estime les données utiles hors surcharge du navigateur. Les médias peuvent être retéléchargés. Les exports ZIP complets nécessitent une connexion si des médias manquent.
+
+Sur un profil partagé, désactiver la copie locale et fermer la session. La copie n’est pas chiffrée par Orbis. Le navigateur peut la supprimer. Seules les sauvegardes confirmées sur GitHub permettent de retrouver les informations sur un autre appareil. Une reconstruction ne remplace la copie qu’après la validation des textes téléchargés.
 
 ## Carte Mapbox avec un jeton local
 
@@ -116,7 +126,7 @@ Le Worker fourni est une intégration à valider sur comptes réels. Ne pas util
 2. Dans Cloudflare, protéger le Worker entier par Access, y compris /api. Restreindre la politique à une adresse électronique unique. Désactiver les prévisualisations et toute URL de contournement. Relever l’URL d’émetteur Access sans barre finale et l’audience de l’application.
 3. Définir les cinq secrets côté Worker via le tableau de bord ou `npx wrangler secret put NOM`. ISSUER contient l’URL https://nom.cloudflareaccess.com, AUD l’audience Access, EMAIL l’adresse autorisée, REPO la valeur propriétaire/orbis-histoire et TOKEN le jeton limité. Les tests de signature en local ne remplacent pas une validation du domaine.
 4. Vérifier en navigation privée le refus sans session et avec une autre adresse. Vérifier ensuite avec le bon compte la lecture, la création, le commit dans main, la synchronisation Obsidian puis la gestion d’une modification concurrente. Tester d’abord sur un jeu de données jetable. Pour des déploiements ultérieurs, connecter seulement orbis-app à Workers Builds avec npm run build et npx wrangler deploy.
-5. Contrôler les plafonds du forfait avant déploiement, notamment taille des ressources statiques, minutes de build, requêtes, mémoire, durée CPU, sous-requêtes par invocation et limites API GitHub. À chaque révision modifiée, la lecture actuelle demande l’arbre puis un appel par fichier autorisé. Une bibliothèque importante exigera un index incrémental et un chargement des médias à la demande. Aucune garantie de gratuité à toute échelle.
+5. Contrôler les plafonds du forfait avant déploiement, notamment taille des ressources statiques, minutes de build, requêtes, mémoire, durée CPU, sous-requêtes par invocation et limites API GitHub. À chaque révision modifiée, Orbis compare les identifiants Git des fichiers et récupère les textes modifiés par lots de 16. Les médias absents de la copie locale sont vérifiés dans l’arbre Git de la révision affichée et chargés à la demande. Aucune garantie de gratuité à toute échelle.
 
 ## Crédits
 

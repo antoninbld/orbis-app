@@ -319,3 +319,82 @@ test("Lecture par lots au-delà de 50 appels, puis contrôle de révision", asyn
     /incomplète/,
   );
 });
+
+import { changesSince, savedSnapshot, reference } from "./delta.js";
+test("Delta · ajouts, suppression, écriture confirmée et changement de révision", async () => {
+  const rev = "a".repeat(40),
+    next = "b".repeat(40),
+    sha = "1".repeat(40),
+    sha2 = "2".repeat(40);
+  const old = {
+    rev,
+    hashes: { "fiches/a.md": sha, "fiches/b.md": sha },
+    files: { "fiches/a.md": "A", "fiches/b.md": "B" },
+  };
+  const hashes = {
+    "fiches/a.md": sha,
+    "fiches/c.md": sha2,
+    "medias/a.jpg": sha2,
+  };
+  const send = async (path) => {
+    const params = new URL(path, "https://orbis.local").searchParams;
+    if (params.has("index")) return Response.json({ rev: next, hashes });
+    assert.equal(params.get("items"), "1");
+    return Response.json({ rev: next, files: { "fiches/c.md": "C" } });
+  };
+  const full = await changesSince(send, old);
+  assert.deepEqual(full.files, {
+    "fiches/a.md": "A",
+    "fiches/c.md": "C",
+    "medias/a.jpg": reference("medias/a.jpg", sha2, next),
+  });
+  const saved = savedSnapshot(
+    full,
+    { ...full.files, "fiches/c.md": "D" },
+    { rev, hashes: { "fiches/c.md": sha } },
+  );
+  assert.equal(saved.hashes["fiches/c.md"], sha);
+  assert.equal(
+    saved.files["medias/a.jpg"],
+    reference("medias/a.jpg", sha2, rev),
+  );
+  for (const page of [
+    { rev, files: { "fiches/c.md": "D" } },
+    { rev: next, files: {} },
+  ]) {
+    await assert.rejects(
+      changesSince(
+        (url) => (url.includes("items") ? Response.json(page) : send(url)),
+        old,
+      ),
+    );
+  }
+  assert.equal(old.files["fiches/b.md"], "B");
+});
+test("Delta · le Worker refuse les lots hors limites et les médias incohérents", async (t) => {
+  const rev = "a".repeat(40),
+    sha = "1".repeat(40);
+  const tree = [
+    { path: "medias/a.jpg", type: "blob", sha },
+    { path: "fiches/b.md", type: "blob", sha },
+  ];
+  t.mock.method(globalThis, "fetch", async (url) =>
+    Response.json(url.endsWith("/main") ? { object: { sha: rev } } : { tree }),
+  );
+  const read = (q) => api(new Request("https://orbis.local/api?" + q), {});
+  assert.equal((await read("items=0&snapshot=" + rev)).status, 400);
+  assert.equal((await read("items=1&snapshot=old")).status, 409);
+  assert.equal(
+    (await read("items=" + Array(17).fill(1).join(",") + "&snapshot=" + rev))
+      .status,
+    400,
+  );
+  assert.equal(
+    (await read("media=fiches/b.md&sha=" + sha + "&snapshot=" + rev)).status,
+    404,
+  );
+  assert.equal(
+    (await read("media=medias/a.jpg&sha=bad&snapshot=" + rev)).status,
+    404,
+  );
+});

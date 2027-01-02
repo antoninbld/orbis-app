@@ -896,3 +896,39 @@ main:has(.startup) .time {
     transition: width 0.18s ease-out;
   }
 }
+.deviceCache {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.deviceCache h3 {
+  margin: 0 0 14px;
+  color: var(--accent);
+}
+.deviceCache label,
+.cacheActions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.deviceCache input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+.deviceCache p,
+.cacheDelta {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sub);
+}
+.deviceCache strong {
+  font-size: 14px;
+}
+.cacheActions {
+  flex-wrap: wrap;
+}
+.cacheActions button {
+  background: var(--wash);
+  font-size: 13px;
+}

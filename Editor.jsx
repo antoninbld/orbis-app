@@ -1,3 +1,4 @@
+import Media from "./Media.jsx";
 import { useState, useRef, useEffect } from "react";
 import {
   X,
@@ -305,7 +306,7 @@ function Piece({ b, change, move, remove, url, first, last }) {
             {b.src.split("/").pop()}
           </p>
         ) : (
-          <img src={url(b.src)} alt={b.title || "Illustration"} />
+          <Media src={url(b.src)} alt={b.title || "Illustration"} />
         ))}
       {["tip", "question", "image"].includes(b.kind) && (
         <input
@@ -630,7 +631,9 @@ export function Editor({
                   onChange={(e) => patch("summary", e.target.value)}
                 />
                 <div className="coverPick">
-                  {url(v.cover) && <img src={url(v.cover)} alt="Couverture" />}
+                  {url(v.cover) && (
+                    <Media src={url(v.cover)} alt="Couverture" />
+                  )}
                   <label>
                     <ImagePlus />
                     {v.cover ? "Remplacer" : "Ajouter une couverture"}
@@ -890,7 +893,7 @@ export function Editor({
               <h1>{v.title || "Sans titre"}</h1>
               {v.summary && <p className="intro">{v.summary}</p>}
               {url(v.cover) && (
-                <img className="hero" src={url(v.cover)} alt={v.title} />
+                <Media className="hero" src={url(v.cover)} alt={v.title} />
               )}
               {body(v)}
               {v.related

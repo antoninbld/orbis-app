@@ -43,19 +43,64 @@ export async function api(req: Request, e: Env) {
     if (!r.ok) throw Error(String(r.status));
     return r.json();
   };
-  const rev = (await git("ref/heads/main")).object.sha;
+  const params = new URL(req.url).searchParams;
+  // Resolve old media against the exact revision the reader is viewing.
+  const snapshot = params.get("snapshot");
+  const media = req.method === "GET" && params.has("media");
+  if (media && !/^[a-f0-9]{40}$/.test(snapshot || "")) return reply({}, 400);
+  const rev = media ? snapshot : (await git("ref/heads/main")).object.sha;
   if (req.method === "GET") {
-    const params = new URL(req.url).searchParams;
+    if (media && (params.has("items") || params.has("index")))
+      return reply({}, 400);
+    if (params.has("items") && snapshot !== rev) return reply({}, 409);
     const offset = Number(params.get("offset") ?? 0);
     if (!Number.isSafeInteger(offset) || offset < 0) return reply({}, 400);
     if (offset && params.get("snapshot") !== rev) return reply({}, 409);
-    if (!offset && params.get("rev") === rev) return reply({ rev });
+    if (!media && !params.has("items") && !offset && params.get("rev") === rev)
+      return reply({ rev });
     const { tree, truncated } = await git(`trees/${rev}?recursive=1`);
     if (truncated) return reply({}, 413);
     const inventory = tree.filter(
       (f: { type: string; path: string }) =>
         f.type === "blob" && allowed(f.path),
     );
+    if (params.has("index")) {
+      return reply({
+        rev,
+        hashes: Object.fromEntries(
+          inventory.map((f: { path: string; sha: string }) => [f.path, f.sha]),
+        ),
+      });
+    }
+    if (media) {
+      const file = inventory.find(
+        (f: { path: string }) => f.path === params.get("media"),
+      );
+      if (!file || !binary(file.path) || file.sha !== params.get("sha"))
+        return reply({}, 404);
+      return reply({ value: await read(file) });
+    }
+    if (params.has("items")) {
+      const ids = (params.get("items") ?? "").split(",");
+      if (
+        ids.length > 16 ||
+        ids.some(
+          (id) =>
+            !/^\d+$/.test(id) || !inventory[+id] || binary(inventory[+id].path),
+        )
+      )
+        return reply({}, 400);
+      const files: Record<string, string> = {};
+      for (let i = 0; i < ids.length; i += 4) {
+        await Promise.all(
+          ids.slice(i, i + 4).map(async (id) => {
+            const f = inventory[+id];
+            files[f.path] = await read(f);
+          }),
+        );
+      }
+      return reply({ rev, files });
+    }
     // Leave room for Access and Git metadata under the free Worker limit.
     // Never return a partial library to an older client.
     const paged =
@@ -150,7 +195,10 @@ export async function api(req: Request, e: Env) {
     if (String(err).includes("422")) return reply({}, 409);
     throw err;
   }
-  return reply({ rev: commit.sha });
+  return reply({
+    rev: commit.sha,
+    hashes: Object.fromEntries(tree.map((f) => [f.path, f.sha])),
+  });
 }
 export default {
   async fetch(req: Request, e: Env) {
@@ -159,7 +207,18 @@ export default {
     if (url.pathname === "/api/mapbox") {
       if (req.method !== "GET") return reply({}, 405);
       const token = e.MAPBOX_TOKEN?.trim();
-      return reply({ token: validToken(token) ? token : "" });
+      const response = reply({ token: validToken(token) ? token : "" });
+      const digest = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(JSON.stringify([e.ISSUER, e.EMAIL, e.REPO])),
+      );
+      response.headers.set(
+        "X-Orbis-Scope",
+        Array.from(new Uint8Array(digest), (b) =>
+          b.toString(16).padStart(2, "0"),
+        ).join(""),
+      );
+      return response;
     }
     if (url.pathname !== "/api") return e.ASSETS.fetch(req);
     if (
