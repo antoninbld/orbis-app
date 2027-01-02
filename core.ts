@@ -63,7 +63,7 @@ export function unpack(raw: string, codes: string[]) {
   for (const k of ["summary", "cover", "start", "end"])
     if (a[k] != null && typeof a[k] !== "string")
       throw Error(`${k} doit être une chaîne entre guillemets`);
-  for (const k of ["periods", "tags", "related"])
+  for (const k of ["periods", "tags", "related", "historical_entities"])
     if (
       a[k] != null &&
       (!Array.isArray(a[k]) || a[k].some((v: unknown) => typeof v !== "string"))

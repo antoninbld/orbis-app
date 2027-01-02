@@ -1,3 +1,4 @@
+import { choices, entities } from "./entities.js";
 import Media from "./Media.jsx";
 import { useState, useRef, useEffect } from "react";
 import {
@@ -591,6 +592,16 @@ export function Editor({
                   onChange={(x) => patch("end", x)}
                 />
                 {issue && <p role="alert">{issue}</p>}
+                <span className="elabel">Entités historiques</span>
+                <Picker
+                  name="Entités historiques"
+                  placeholder="Rechercher une entité ou en ajouter une…"
+                  options={choices(v, notes)}
+                  values={entities(v)}
+                  change={(ids) => patch("historical_entities", ids)}
+                  custom
+                />
+                <p className="subtle">Suggestions par pays et par période. Seuls les choix validés sont enregistrés.</p>
                 <span className="elabel">Périodes</span>
                 <Picker
                   name="Périodes"

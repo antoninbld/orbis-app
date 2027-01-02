@@ -59,6 +59,7 @@ try {
   await set("Début année", "1845");
   await field("Début mois").selectOption("12");
   await field("Début jour").selectOption("29");
+  await pick("Entités historiques", "République du Texas");
   await pick("Périodes", "XIXe");
   await pick("Fiches liées", "révolution texane");
   await shot("metadata");
@@ -83,6 +84,9 @@ try {
   await shot("places");
   await btn("Enregistrer");
   await p.locator("aside h1").waitFor();
+  await btn("République du Texas");
+  assert.equal(await field("Filtrer par entité historique").inputValue(),"republique-texas");
+  await p.keyboard.press("Escape");
   await btn("Modifier");
   await btn("Markdown");
   assert.match(
@@ -101,6 +105,7 @@ try {
   await p.locator(".discovery b").waitFor();
   await btn("Bibliothèque");
   await p.getByText("Autre titre", { exact: true }).click();
+  await p.getByRole("button", { name: "République du Texas", exact: true }).waitFor();
   await p.getByText("Voir les lieux").click();
   await btn("lieu");
   await p

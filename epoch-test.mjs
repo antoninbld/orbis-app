@@ -56,7 +56,7 @@ await p.route("**/*", async (r) => {
         rev: "test",
         files: {
           "fiches/test.md":
-            "---\nid: test\ntitle: Test Atlas\nstart: 1812-09-07\ncountries: [FR, US]\n---\n## Texte\nTest",
+            "---\nid: test\ntitle: Test Atlas\nstart: 1812-09-07\ncountries: [FR, US]\nhistorical_entities: [premier-empire-francais, empire-russe]\n---\n## Texte\nTest",
         },
       },
     });
@@ -240,6 +240,12 @@ try {
   assert.ok((await lit()).includes("Tunisie"));
   await click([2, 47]);
   await panel.getByText("France", { exact: true }).first().waitFor();
+  const related=panel.getByLabel("Fiches de la puissance");
+  await related.getByText("Premier Empire français").waitFor();
+  await related.locator("select").selectOption("0");
+  await related.getByText("Aucune fiche liée sur cette période.").waitFor();
+  await related.locator("select").selectOption("");
+  await related.getByText("Premier Empire français").waitFor();
   await move([14, 51]);
   assert.ok((await lit()).includes("Tunisie"));
   await p.keyboard.press("Escape");

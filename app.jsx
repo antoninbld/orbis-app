@@ -1,3 +1,4 @@
+import { entities, entityName, linkedNotes } from "./entities.js";
 import Media from "./Media.jsx";
 import { changesSince, savedSnapshot } from "./delta.js";
 import * as device from "./device.js";
@@ -261,9 +262,10 @@ const europeDates = [1816, 1820, 1830, 1831, 1840, 1848, 1850, 1856, 1860, 1861,
 const epochs = [1000, 1200, 1400, 1492, 1530, 1600, 1650, 1700, 1715, 1783, 1800, 1815, 1878, 1880, 1886, 1890, 1895, 1898, 1899, 1900, 1905, 1910, 1914, 1918, 1919, 1920, 1925, 1930, 1933, 1938, 1939, 1940, 1942, 1945, 1947, 1950, 1955, 1960, 1962, 1965, 1970, 1975, 1980, 1985, 1989, 1991, 1992, 1994, 1995, 2000];
 const eraOf = (date) => date <= 1800 ? 0 : date <= 1900 ? 1 : 2;
 const eras = ["1000–1800", "XIXᵉ siècle", "XXᵉ siècle"];
-function Relations({ model, exit }) {
+function Relations({ model, exit, notes, open, date, radius, setRadius }) {
   const { groups, group, pin, visit, css } = model;
   const [mini, fold] = state(false);
+  const related = group ? linkedNotes(notes, group.key, date, radius) : [];
   return (
     <section className="glass tiesPanel" aria-label="Puissances et occupations">
       <style>{css}</style>
@@ -289,6 +291,27 @@ function Relations({ model, exit }) {
               ? "Sélection fixée. Choisis un lieu pour le voir sur le globe."
               : "Survole un territoire ou fixe une puissance par un clic. Maj + clic ouvre le pays actuel."}
           </p>
+          {group && (
+            <section aria-label="Fiches de la puissance" style={{marginTop:14}}>
+              <small>MES FICHES · {related.length}</small>
+              <select aria-label="Période des fiches de la puissance" value={radius}
+                style={{width:"100%",fontSize:12,marginTop:8,padding:7}}
+                onChange={e=>setRadius(e.target.value)}>
+                <option value="">Toute l’histoire</option>
+                <option value="0">Année {date}</option>
+                {[5,10,25,50].map(n=><option key={n} value={n}>{date-n} – {date+n} (± {n} ans)</option>)}
+              </select>
+              <p>Parcours historique, régimes successifs compris. Le filtre porte sur les dates des fiches.</p>
+              {related.length ? <div className="tiesList" style={{maxHeight:"25vh",overflowY:"auto"}}>
+                {related.map(({note,reason})=>
+                  <button type="button" key={note.id} onClick={()=>open(note)}>
+                    <div><small>{dates(note) || "Non datée"}</small>{note.title}<span>{reason}</span></div>
+                  </button>
+                )}
+              </div> : <p>Aucune fiche liée sur cette période.</p>}
+              <small style={{marginTop:16}}>TERRITOIRES · {date}</small>
+            </section>
+          )}
           <details>
             <summary>Lire la carte</summary>
             <p>
@@ -512,6 +535,8 @@ function App() {
     [trial, setTrial] = state(() => localStorage["orbis.epochs"] !== "hidden"),
     [epoch, setEpoch] = state(0),
     [relations, setRelations] = state(null),
+    [radius, setRadius] = state(""),
+    [entityFilter, setEntityFilter] = state(""),
     [loadingYear, setLoadingYear] = state(0),
     [range, R] = state(["", ""]),
     [globeMode, setGlobeMode] = state("Exploration"),
@@ -607,6 +632,7 @@ function App() {
   const show = (t) => {
     M(t);
     Q("");
+    setEntityFilter("");
     B([0, false, 0]);
   };
   const notify = (s) => {
@@ -1344,6 +1370,7 @@ function App() {
   ];
   const match = (s) => clean(s).includes(clean(q));
   const results = list
+    .filter(x=>modal!=="Bibliothèque" || !entityFilter || entities(x).includes(entityFilter))
     .filter((x) =>
       modal === "Favoris"
         ? fav.includes(x.id)
@@ -1359,7 +1386,7 @@ function App() {
                 ),
               ].some((d) => d?.length === 10 && d.endsWith(date))
             : match(
-                JSON.stringify(x) +
+                JSON.stringify(x) + entities(x).map(entityName).join(" ") + " " +
                   x.countries.map((id) => find(id)?.n).join(" ") +
                   (files[geo(x.id)] || ""),
               ),
@@ -1521,7 +1548,7 @@ function App() {
           <Icon i={Menu} t="Menu" action={() => show("Menu")} />
         </nav>
       </header>
-      {relations && !country && !placing && <Relations key={relations.group?.key || "all"} model={relations} exit={()=>travel(1914)} />}
+      {relations && !country && !placing && <Relations key={relations.group?.key || "all"} model={relations} notes={notes} open={open} date={epoch} radius={radius} setRadius={setRadius} exit={()=>travel(1914)} />}
       {!relations && !country && featuredNote && (
         <section className="discovery glass">
           <div className="row">
@@ -1717,6 +1744,13 @@ function App() {
                     {a.countries.map((id) => find(id).n).join(" / ")}
                   </small>
                   <h1>{a.title}</h1>
+                  {entities(a).length>0 && <section className="wrap" aria-label="Entités historiques">
+                    {entities(a).map(id=><button type="button" key={id}
+                      style={{color:"var(--accent)",background:"var(--wash)",fontSize:12,padding:"6px 10px"}}
+                      onClick={()=>{show("Bibliothèque");setEntityFilter(id)}}>
+                      {entityName(id)}
+                    </button>)}
+                  </section>}
                   <p className="intro">{a.summary}</p>
                   {url(a.cover) && (
                     <button
@@ -2332,6 +2366,12 @@ function App() {
                 )}
                 {modal === "Bibliothèque" && (
                   <div className="wrap">
+                    <select aria-label="Filtrer par entité historique" value={entityFilter} onChange={e=>setEntityFilter(e.target.value)}
+                      style={{maxWidth:"100%",fontSize:13,padding:8}}>
+                      <option value="">Toutes les entités historiques</option>
+                      {[...new Set(notes.flatMap(entities))].sort((a,b)=>entityName(a).localeCompare(entityName(b),"fr")).map(id=>
+                        <option key={id} value={id}>{entityName(id)}</option>)}
+                    </select>
                     <button type="button" onClick={() => S(!sort)}>
                       {sort ? "A → Z" : "Chronologique"}
                     </button>
