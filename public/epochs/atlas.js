@@ -54,14 +54,15 @@ function polygons(coords) {
   });
 }
 export async function prepare(year, signal, shared) {
+  const grouped = [1800,1815,1914,1945,1960].includes(year);
   const [common, rows] = await Promise.all([
-    shared || records("shared", signal),
+    grouped ? shared || records("shared", signal) : undefined,
     records(year, signal),
   ]);
   const areas = [],
     labels = [],
     tests = [];
-  for (const [from, to, name, parts, [x, y, radius]] of [...common, ...rows]) {
+  for (const [from, to, name, parts, [x, y, radius]] of [...(common || []), ...rows]) {
     if (year < from || year > to) continue;
     const coordinates = parts.map((poly) => poly.map(decode));
     const id = areas.length;
@@ -79,12 +80,13 @@ export async function prepare(year, signal, shared) {
         properties: {
           name,
           priority: -radius,
-          min: Math.max(0, Math.ceil(Math.log2(10 / radius))),
+          rank: radius >= 5 ? 2 : radius >= 1.5 ? 1 : 0,
+          min: Math.max(0, Math.ceil(Math.log2((name.length > 20 ? 16 : 9) / radius))),
         },
       });
   }
   if (!areas.length) throw Error("Date non disponible");
-  return { common, areas, labels, tests };
+  return { common: common || shared, areas, labels, tests };
 }
 const modern = [
   "atlas-progress",
@@ -173,9 +175,10 @@ export function mount(map, data, lookup, steps) {
       type: "line",
       layout: line,
       paint: {
-        "line-color": "#392b20",
-        "line-width": ["interpolate", ["linear"], ["zoom"], 1, 1.4, 6, 3],
-        "line-opacity": 0.58,
+        "line-color": "#182432",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 1, 1.35, 4, 2.65, 8, 4.1],
+        "line-blur": 0.65,
+        "line-opacity": 0.74,
       },
     });
     layer({
@@ -183,8 +186,8 @@ export function mount(map, data, lookup, steps) {
       type: "line",
       layout: line,
       paint: {
-        "line-color": "#ffe6b4",
-        "line-width": ["interpolate", ["linear"], ["zoom"], 1, 0.65, 6, 1.5],
+        "line-color": "#ffe1aa",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 1, 0.55, 4, 1.15, 8, 1.85],
         "line-opacity": 0.96,
       },
     });
@@ -198,15 +201,16 @@ export function mount(map, data, lookup, steps) {
         "text-field": ["get", "name"],
         "symbol-sort-key": ["get", "priority"],
         "text-font": ["DIN Offc Pro Medium", "Arial Unicode MS Regular"],
-        "text-size": ["interpolate", ["linear"], ["zoom"], 1, 11, 6, 15],
-        "text-padding": 6,
-        "text-letter-spacing": 0.06,
+        "text-size": ["interpolate", ["linear"], ["zoom"], 1, ["+", 10, ["get", "rank"]], 6, ["+", 12, ["*", 2, ["get", "rank"]]], 10, ["+", 14, ["*", 2, ["get", "rank"]]]],
+        "text-padding": 8,
+        "text-letter-spacing": ["match", ["get", "rank"], 2, 0.115, 1, 0.055, 0.025],
         "text-max-width": 12,
       },
       paint: {
         "text-color": "#fff7e2",
-        "text-halo-color": "#212421",
-        "text-halo-width": 1.5,
+        "text-halo-color": "#152131",
+        "text-halo-blur": 0.65,
+        "text-halo-width": 1.8,
       },
     });
     for (const id of modern) {

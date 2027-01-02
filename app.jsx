@@ -256,7 +256,15 @@ function CachePanel({ managing, configure, draft, sync, refresh }) {
     </section>
   );
 }
-const epochs = [1800, 1815, 1914, 1945, 1960];
+const epochs = [1000, 1200, 1400, 1492, 1530, 1600, 1650, 1700, 1715, 1783, 1800, 1815, 1878, 1900, 1914, 1920, 1938, 1945, 1960, 1994];
+function noteMap(a) {
+  const start = year(a.start), end = year(a.end || a.start);
+  if (!start || end < epochs[0] || start > epochs.at(-1)) return;
+  const mid = (start + end) / 2;
+  const date = epochs.reduce((x, y) => Math.abs(y - mid) < Math.abs(x - mid) ? y : x);
+  const gap = Math.max(start - date, date - end, 0);
+  return {date, hint: gap ? gap + (gap === 1 ? " an" : " ans") + (date < start ? " avant" : " après") : "dans la période"};
+}
 function App() {
   const boot = useRef(),
     snapshot = useRef(),
@@ -415,6 +423,7 @@ function App() {
     [files],
   );
   const a = notes.find((x) => x.id === note),
+    noteEpoch = a && allowTrial && trial && noteMap(a),
     fav = JSON.parse(files[favfile] || "[]");
   const active = range.some(Boolean),
     low = +range[0] || -99999,
@@ -1565,6 +1574,17 @@ function App() {
                       />
                     </button>
                   )}
+                  {noteEpoch && (
+                    <button className="noteMap" type="button" disabled={!!loadingYear}
+                      onClick={() => {
+                        W(0);
+                        travel(epoch === noteEpoch.date ? 0 : noteEpoch.date);
+                      }}>
+                      <Globe2 />
+                      <span>{epoch === noteEpoch.date ? "Revenir au monde actuel" : "Voir le monde à cette époque"}</span>
+                      <span>Carte de {noteEpoch.date} · {noteEpoch.hint}</span>
+                    </button>
+                  )}
                   {features.length > 0 && (
                     <details>
                       <summary>
@@ -1733,7 +1753,7 @@ function App() {
                         1914: "Les grands empires européens",
                         1945: "L’Allemagne sous occupation alliée",
                         1960: "Le temps des décolonisations",
-                      }[epoch]
+                      }[epoch] || "Carte du monde en " + epoch
                     : "Choisis une carte sans modifier le filtre des fiches."}
               </p>
               {(epoch > 0 || loadingYear > 0) && (

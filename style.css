@@ -1009,3 +1009,21 @@ main:has(.startup) .time {
     gap: 4px;
   }
 }
+
+.content .noteMap {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+  justify-content: flex-start;
+  align-items: center;
+  font: 600 13px "Inter Variable", sans-serif;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  margin: 16px 0;
+  padding: 13px 15px;
+  border-radius: 12px;
+}
+.content .noteMap:hover, .content .noteMap:focus-visible { border-color: var(--accent); }
+.noteMap span:last-child { margin-left: auto; font-size: 12px; color: var(--sub); font-weight: 450; }

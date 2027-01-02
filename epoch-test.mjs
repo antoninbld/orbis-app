@@ -56,7 +56,7 @@ await p.route("**/*", async (r) => {
         rev: "test",
         files: {
           "fiches/test.md":
-            "---\nid: test\ntitle: Test Atlas\ncountries: [FR, US]\n---\n## Texte\nTest",
+            "---\nid: test\ntitle: Test Atlas\nstart: 1812-09-07\ncountries: [FR, US]\n---\n## Texte\nTest",
         },
       },
     });
@@ -124,13 +124,8 @@ try {
       window.testMap.getBearing(),
     ]);
   let first;
-  for (const year of [1815, 1800, 1914, 1945, 1960]) {
-    if (year === 1815) await button(String(year));
-    else await button(year === 1800 ? "Carte précédente" : "Carte suivante");
-    if (year === 1914) {
-      await p.getByText("Monde en 1815", { exact: true }).waitFor();
-      await button("Carte suivante");
-    }
+  for (const year of [1000, 1200, 1400, 1492, 1530, 1600, 1650, 1700, 1715, 1783, 1800, 1815, 1878, 1900, 1914, 1920, 1938, 1945, 1960, 1994]) {
+    await button(year === 1000 ? "1000" : "Carte suivante");
     await p.getByText("Monde en " + year, { exact: true }).waitFor();
     await p.waitForFunction(
       () =>
@@ -173,6 +168,14 @@ try {
     ),
     true,
   );
+  await button("Toutes les périodes");
+  await button("Fermer la frise");
+  await p.locator(".discovery b").click();
+  await p.locator(".noteMap").getByText("Carte de 1815 · 3 ans après").waitFor();
+  await p.locator(".noteMap").click();
+  await p.getByText("Monde en 1815", { exact: true }).waitFor();
+  await p.locator(".noteMap").click();
+  await p.locator("aside").getByTitle("Fermer", {exact: true}).click();
   await button("Toutes les périodes");
   fail = true;
   await button("1815");

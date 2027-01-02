@@ -4,7 +4,8 @@ import { writeFileSync, readFileSync, existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import polylabel from "polylabel";
 const revision = "2bc211ee968eef5706857a171e68c199ae47c80f";
-const years = [1800, 1815, 1914, 1945, 1960];
+const years = [1000, 1200, 1400, 1492, 1530, 1600, 1650, 1700, 1715, 1783, 1800, 1815, 1878, 1900, 1914, 1920, 1938, 1945, 1960, 1994];
+const grouped = [1800, 1815, 1914, 1945, 1960];
 const names = new Map();
 const en = new Intl.DisplayNames("en", { type: "region", fallback: "none" });
 const fr = new Intl.DisplayNames("fr", { type: "region", fallback: "none" });
@@ -80,7 +81,7 @@ for (const [a, b] of Object.entries({
 // Validity is evaluated at surveyed years, never interpolated.
 const runs = [],
   last = new Map();
-for (const [index, year] of years.entries()) {
+for (const year of years) {
   const file = year + ".json";
   const source = existsSync(file)
     ? JSON.parse(readFileSync(file))
@@ -114,9 +115,9 @@ for (const [index, year] of years.entries()) {
         });
       }),
     );
-    const key = JSON.stringify([title, rings]);
-    const prev = last.get(key);
-    if (prev && prev[1] === years[index - 1]) {
+    const key = grouped.includes(year) ? JSON.stringify([title, rings]) : null;
+    const prev = key && last.get(key);
+    if (grouped.includes(year) && prev && prev[1] === grouped[grouped.indexOf(year) - 1]) {
       prev[1] = year;
       continue;
     }
@@ -131,7 +132,7 @@ for (const [index, year] of years.entries()) {
       rings,
       [+pt[0].toFixed(3), +pt[1].toFixed(3), +pt.distance.toFixed(2)],
     ];
-    last.set(key, row);
+    if (key) last.set(key, row);
     runs.push(row);
   }
 }
