@@ -1,3 +1,4 @@
+import { nameFr } from "./fr.js";
 // The application imports this module only on an explicit date selection.
 async function records(file, signal) {
   const r = await fetch(new URL(file + ".bin", import.meta.url), {
@@ -71,12 +72,7 @@ export async function prepare(year, signal, shared) {
     tests = [];
   for (const [from, to, name, parts, [x, y, radius]] of [...(common || []), ...rows]) {
     if (year < from || year > to) continue;
-    let title = name;
-    if (regional && name === "Germany" && year < 1871) title = "Prusse";
-    if (regional && name === "Austria-Hungary" && year < 1867) title = "Empire d’Autriche";
-    if (global && name === "Russia (Soviet Union)") title = year < 1922 || year >= 1992 ? "Russie" : "URSS";
-    if (global && name === "Germany (Prussia)") title = "Allemagne";
-    if (global && name === "Italy/Sardinia") title = "Italie";
+    const title = nameFr(name, year, x);
     const coordinates = parts.map((poly) => poly.map(decode));
     const id = areas.length;
     areas.push({
@@ -86,7 +82,7 @@ export async function prepare(year, signal, shared) {
       properties: { name: title, idx: id },
     });
     tests.push(polygons(coordinates));
-    if (radius >= 0.08 && name.length <= 48)
+    if (radius >= 0.08 && title.length <= 48 && name.trim())
       labels.push({
         type: "Feature",
         geometry: { type: "Point", coordinates: [x, y] },
@@ -94,7 +90,7 @@ export async function prepare(year, signal, shared) {
           name: title,
           priority: -radius,
           rank: radius >= 5 ? 2 : radius >= 1.5 ? 1 : 0,
-          min: Math.max(0, Math.ceil(Math.log2((name.length > 20 ? 16 : 9) / radius))),
+          min: Math.max(0, Math.ceil(Math.log2((title.length > 20 ? 16 : 9) / radius))),
         },
       });
   }
