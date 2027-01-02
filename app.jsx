@@ -256,7 +256,51 @@ function CachePanel({ managing, configure, draft, sync, refresh }) {
     </section>
   );
 }
-const epochs = [1000, 1200, 1400, 1492, 1530, 1600, 1650, 1700, 1715, 1783, 1800, 1815, 1878, 1900, 1914, 1920, 1938, 1945, 1960, 1994];
+const globalObservations = [1886, 1890, 1895, 1898, 1899, 1905, 1910, 1918, 1919, 1925, 1933, 1939, 1940, 1942, 1947, 1950, 1955, 1962, 1965, 1970, 1975, 1980, 1985, 1989, 1991, 1992, 1995];
+const europeDates = [1816, 1820, 1830, 1831, 1840, 1848, 1850, 1856, 1860, 1861, 1866, 1867, 1870, 1871, 1877];
+const epochs = [1000, 1200, 1400, 1492, 1530, 1600, 1650, 1700, 1715, 1783, 1800, 1815, 1878, 1880, 1886, 1890, 1895, 1898, 1899, 1900, 1905, 1910, 1914, 1918, 1919, 1920, 1925, 1930, 1933, 1938, 1939, 1940, 1942, 1945, 1947, 1950, 1955, 1960, 1962, 1965, 1970, 1975, 1980, 1985, 1989, 1991, 1992, 1994, 1995, 2000];
+const eraOf = (date) => date <= 1800 ? 0 : date <= 1900 ? 1 : 2;
+const eras = ["1000–1800", "XIXᵉ siècle", "XXᵉ siècle"];
+function EpochPicker({epoch, travel}) {
+  const [era, changeEra] = state(epoch ? eraOf(epoch) : 1);
+  const localMap = europeDates.includes(epoch);
+  const dates = epochs.filter(y => eraOf(y) === era);
+  const grid = (dates, label) => (
+    <fieldset className="years" aria-label={label}>
+      {dates.map(y => (
+        <button type="button" key={y} aria-pressed={epoch === y}
+          className={epoch === y ? "active" : ""} onClick={() => travel(y)}>
+          {y}
+        </button>
+      ))}
+    </fieldset>
+  );
+  return (
+    <section className="epochPanel">
+      <div className="row">
+        <strong>Frontières historiques</strong>
+        <small>{dates.length} cartes mondiales</small>
+      </div>
+      <fieldset className="eraSwitch" aria-label="Période de la carte">
+        {eras.map((name,i) => (
+          <button key={name} type="button" aria-pressed={era === i} onClick={() => changeEra(i)}>{name}</button>
+        ))}
+      </fieldset>
+      {grid(dates, "Monde")}
+      {era === 1 && (
+        <details className="europeMaps" open={localMap}>
+          <summary>Europe uniquement <span>1816–1877</span></summary>
+          {grid(europeDates, "Europe uniquement")}
+        </details>
+      )}
+      <p className="epochInfo">
+        {epoch ? (localMap ? "Europe" : "Monde") + " · " + (globalObservations.includes(epoch) ? "31 déc. " : "") + epoch : "Le choix de la carte ne filtre pas les fiches."}
+        {" · "}<a href="/epochs/NOTICE.txt" target="_blank" rel="noreferrer">Sources</a>
+      </p>
+      {!!epoch && <p>Tracés indicatifs sur fond moderne. Le clic ouvre le pays actuel.</p>}
+    </section>
+  );
+}
 function noteMap(a) {
   const start = year(a.start), end = year(a.end || a.start);
   if (!start || end < epochs[0] || start > epochs.at(-1)) return;
@@ -382,6 +426,8 @@ function App() {
     [featured, J] = state(0);
   const actionId = useRef(0);
   const allowTrial = mapActive && !local;
+  const regional = europeDates.includes(epoch);
+  const sequence = regional ? europeDates : epochs;
   async function travel(year) {
     T(false);
     const engineNow = engine.current;
@@ -1483,8 +1529,8 @@ function App() {
             type="button"
             className="glass stepYear"
             aria-label="Carte précédente"
-            disabled={!!loadingYear || epoch === epochs[0]}
-            onClick={() => travel(epochs[epochs.indexOf(epoch) - 1])}
+            disabled={!!loadingYear || epoch === sequence[0]}
+            onClick={() => travel(sequence[sequence.indexOf(epoch) - 1])}
           >
             <ChevronLeft />
           </button>
@@ -1494,7 +1540,7 @@ function App() {
           {loadingYear
             ? `Chargement · ${loadingYear}…`
             : epoch
-              ? `Monde en ${epoch}${active ? " · Filtré" : ""}`
+              ? `${regional ? "Europe" : "Monde"} en ${epoch}${active ? " · Filtré" : ""}`
               : active
                 ? `${range[0] || "…"} — ${range[1] || "…"}`
                 : "Toutes les périodes"}
@@ -1505,8 +1551,8 @@ function App() {
             type="button"
             className="glass stepYear"
             aria-label="Carte suivante"
-            disabled={!!loadingYear || epoch === epochs.at(-1)}
-            onClick={() => travel(epochs[epochs.indexOf(epoch) + 1])}
+            disabled={!!loadingYear || epoch === sequence.at(-1)}
+            onClick={() => travel(sequence[sequence.indexOf(epoch) + 1])}
           >
             <ChevronRight />
           </button>
@@ -1721,60 +1767,7 @@ function App() {
             <Icon i={X} t="Fermer la frise" action={() => T(false)} />
           </div>
           {allowTrial && trial && (
-            <section className="epochPanel">
-              <div className="row">
-                <strong>Frontières historiques</strong>
-                <small>Essai</small>
-              </div>
-              <fieldset
-                className="years"
-
-                aria-label="Année de la carte"
-              >
-                {epochs.map((y) => (
-                  <button
-                    type="button"
-                    key={y}
-                    aria-pressed={epoch === y}
-                    className={epoch === y ? "active" : ""}
-                    onClick={() => travel(y)}
-                  >
-                    {y}
-                  </button>
-                ))}
-              </fieldset>
-              <p aria-live="polite">
-                {loadingYear
-                  ? `Chargement de la carte de ${loadingYear}…`
-                  : epoch
-                    ? {
-                        1800: "À la veille des guerres napoléoniennes",
-                        1815: "L’Europe du congrès de Vienne",
-                        1914: "Les grands empires européens",
-                        1945: "L’Allemagne sous occupation alliée",
-                        1960: "Le temps des décolonisations",
-                      }[epoch] || "Carte du monde en " + epoch
-                    : "Choisis une carte sans modifier le filtre des fiches."}
-              </p>
-              {(epoch > 0 || loadingYear > 0) && (
-                <>
-                  <p>
-                    Tracés indicatifs · fond moderne ·{" "}
-                    <a
-                      href="/epochs/NOTICE.txt"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Historical Basemaps
-                    </a>
-                  </p>
-                  <p>
-                    Un clic ouvre le pays actuel. Les fiches sont situées au
-                    point de repère de chaque pays actuel.
-                  </p>
-                </>
-              )}
-            </section>
+            <EpochPicker epoch={epoch} travel={travel} />
           )}
           {allowTrial && trial && (
             <strong className="epochFilter">Filtrer les fiches</strong>

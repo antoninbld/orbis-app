@@ -1,7 +1,18 @@
 Orbis — frontières historiques, essai cartographique
 Données dérivées de Historical Basemaps, aourednik et contributeurs
 https://github.com/aourednik/historical-basemaps/tree/2bc211ee968eef5706857a171e68c199ae47c80f
-Fichiers geojson/world_{1000,1200,1400,1492,1530,1600,1650,1700,1715,1783,1800,1815,1878,1900,1914,1920,1938,1945,1960,1994}.geojson
+Fichiers geojson/world_{1000,1200,1400,1492,1530,1600,1650,1700,1715,1783,1800,1815,1878,1880,1900,1914,1920,1930,1938,1945,1960,1994,2000}.geojson
 Licence du dépôt source conservée pour ces données transformées et leur générateur : GPL-3.0, voir LICENSE.txt.
 Modifications Orbis : extraction des entités nommées, adaptation des libellés, arrondi des coordonnées, calcul des points d’étiquetage et regroupement des géométries identiques. Générateur disponible ici dans build.mjs. Pour reproduire les fichiers .bin dans un répertoire vide, installer polylabel@2.1.0 puis lancer node build.mjs avec Node 24.
-Les intervalles ne valent que pour les vingt millésimes documentés. Les limites, les zones culturelles et les noms fournis sont indicatifs. Les territoires non renseignés restent sans contours propres. Le fond physique et les infrastructures restent contemporains.
+Les intervalles ne valent que pour les 23 millésimes documentés. Les limites, les zones culturelles et les noms fournis sont indicatifs. Les territoires non renseignés restent sans contours propres. Le fond physique et les infrastructures restent contemporains.
+
+Cartes supplémentaires • CShapes, ETH Zürich, https://icr.ethz.ch/data/cshapes/
+Monde au 31 décembre pour les années suivantes
+[1886, 1890, 1895, 1898, 1899, 1905, 1910, 1918, 1919, 1925, 1933, 1939, 1940, 1942, 1947, 1950, 1955, 1962, 1965, 1970, 1975, 1980, 1985, 1989, 1991, 1992, 1995]
+Schvitz, Rüegger, Girardin, Cederman, Weidmann & Gleditsch (2022), Mapping the International System, 1886–2017, Journal of Conflict Resolution, 66(1), 144–161. DOI 10.1177/00220027211013563.
+Europe uniquement
+[1816, 1820, 1830, 1831, 1840, 1848, 1850, 1856, 1860, 1861, 1866, 1867, 1870, 1871, 1877]
+Cederman, Girardin, Müller-Crepon & Pengl (2025), Nationalism and the Transformation of the State, Cambridge University Press.
+Données adaptées sous CC BY-NC-SA 4.0, https://creativecommons.org/licenses/by-nc-sa/4.0/
+Fichiers world.bin, early.bin, late.bin et europe.bin indépendants de Historical Basemaps. Extraction par date, simplification, adaptation de libellés, points de placement et compression par Orbis. Voir cshapes.py.
+Ces limites politiques ne décrivent pas les occupations militaires. Les noms peuvent refléter des unités statistiques ou des pays actuels. De petites îles peuvent être omises.

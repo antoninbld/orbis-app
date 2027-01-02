@@ -115,7 +115,7 @@ try {
   const canvas = await p.locator("#vector-map canvas").elementHandle();
   const button = (name) => p.getByRole("button", { name, exact: true }).click();
   await button("Toutes les périodes");
-  await p.locator(".years").waitFor();
+  await p.locator(".years").first().waitFor();
   assert.deepEqual(calls, []);
   const camera = () =>
     p.evaluate(() => [
@@ -123,8 +123,12 @@ try {
       window.testMap.getCenter().toArray(),
       window.testMap.getBearing(),
     ]);
+  await button("XXᵉ siècle");
+  assert.equal(await p.locator(".years button").count(),30);
+  await button("1000–1800");
+  assert.deepEqual(calls, []);
   let first;
-  for (const year of [1000, 1200, 1400, 1492, 1530, 1600, 1650, 1700, 1715, 1783, 1800, 1815, 1878, 1900, 1914, 1920, 1938, 1945, 1960, 1994]) {
+  for (const year of [1000, 1200, 1400, 1492, 1530, 1600, 1650, 1700, 1715, 1783, 1800, 1815, 1878, 1880, 1886, 1890, 1895, 1898, 1899, 1900, 1905, 1910, 1914, 1918, 1919, 1920, 1925, 1930, 1933, 1938, 1939, 1940, 1942, 1945, 1947, 1950, 1955, 1960, 1962, 1965, 1970, 1975, 1980, 1985, 1989, 1991, 1992, 1994, 1995, 2000]) {
     await button(year === 1000 ? "1000" : "Carte suivante");
     await p.getByText("Monde en " + year, { exact: true }).waitFor();
     await p.waitForFunction(
@@ -161,7 +165,8 @@ try {
     ),
     "visible",
   );
-  assert.equal(calls.filter((s) => s.endsWith("shared.bin")).length, 1);
+  assert.equal(calls.filter(s => s.endsWith("shared.bin")).length, 1);
+  for (const pack of ["world", "early", "late"]) assert.equal(calls.filter(s => s.endsWith("/" + pack + ".bin")).length, 1);
   assert.equal(
     await p.evaluate(() =>
       testMap.getConfigProperty("basemap", "showPlaceLabels"),
@@ -169,7 +174,15 @@ try {
     true,
   );
   await button("Toutes les périodes");
-  await button("Fermer la frise");
+  await button("XIXᵉ siècle");
+  await p.locator(".europeMaps summary").click();
+  await button("1848");
+  await p.getByText("Europe en 1848", {exact:true}).waitFor();
+  await button("Carte suivante");
+  await p.getByText("Europe en 1850", {exact:true}).waitFor();
+  assert.equal(calls.filter(s=>s.endsWith("europe.bin")).length,1);
+  assert.deepEqual(await camera(),first);
+  await button("Monde actuel");
   await p.locator(".discovery b").click();
   await p.locator(".noteMap").getByText("Carte de 1815 · 3 ans après").waitFor();
   await p.locator(".noteMap").click();

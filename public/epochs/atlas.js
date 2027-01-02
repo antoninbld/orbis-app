@@ -54,23 +54,36 @@ function polygons(coords) {
   });
 }
 export async function prepare(year, signal, shared) {
+  const regional = [1816, 1820, 1830, 1831, 1840, 1848, 1850, 1856, 1860, 1861, 1866, 1867, 1870, 1871, 1877].includes(year);
+  const global = [1886, 1890, 1895, 1898, 1899, 1905, 1910, 1918, 1919, 1925, 1933, 1939, 1940, 1942, 1947, 1950, 1955, 1962, 1965, 1970, 1975, 1980, 1985, 1989, 1991, 1992, 1995].includes(year);
   const grouped = [1800,1815,1914,1945,1960].includes(year);
+  const key = regional ? "europe" : global ? (year < 1945 ? "early" : "late") : year;
+  const group = global ? "world" : grouped ? "shared" : null;
   const [common, rows] = await Promise.all([
-    grouped ? shared || records("shared", signal) : undefined,
-    records(year, signal),
+    group ? (shared?.[group] ?? records(group, signal)) : [],
+    shared?.key === key ? shared.rows : records(key, signal),
   ]);
+  const cache = { ...shared };
+  if (global || regional) Object.assign(cache, { key, rows });
+  if (group) cache[group] = common;
   const areas = [],
     labels = [],
     tests = [];
   for (const [from, to, name, parts, [x, y, radius]] of [...(common || []), ...rows]) {
     if (year < from || year > to) continue;
+    let title = name;
+    if (regional && name === "Germany" && year < 1871) title = "Prusse";
+    if (regional && name === "Austria-Hungary" && year < 1867) title = "Empire d’Autriche";
+    if (global && name === "Russia (Soviet Union)") title = year < 1922 || year >= 1992 ? "Russie" : "URSS";
+    if (global && name === "Germany (Prussia)") title = "Allemagne";
+    if (global && name === "Italy/Sardinia") title = "Italie";
     const coordinates = parts.map((poly) => poly.map(decode));
     const id = areas.length;
     areas.push({
       type: "Feature",
       id,
       geometry: { type: "MultiPolygon", coordinates },
-      properties: { name, idx: id },
+      properties: { name: title, idx: id },
     });
     tests.push(polygons(coordinates));
     if (radius >= 0.08 && name.length <= 48)
@@ -78,7 +91,7 @@ export async function prepare(year, signal, shared) {
         type: "Feature",
         geometry: { type: "Point", coordinates: [x, y] },
         properties: {
-          name,
+          name: title,
           priority: -radius,
           rank: radius >= 5 ? 2 : radius >= 1.5 ? 1 : 0,
           min: Math.max(0, Math.ceil(Math.log2((name.length > 20 ? 16 : 9) / radius))),
@@ -86,7 +99,7 @@ export async function prepare(year, signal, shared) {
       });
   }
   if (!areas.length) throw Error("Date non disponible");
-  return { common: common || shared, areas, labels, tests };
+  return { common: cache, areas, labels, tests };
 }
 const modern = [
   "atlas-progress",

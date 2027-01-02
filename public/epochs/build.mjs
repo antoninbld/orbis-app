@@ -4,7 +4,7 @@ import { writeFileSync, readFileSync, existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import polylabel from "polylabel";
 const revision = "2bc211ee968eef5706857a171e68c199ae47c80f";
-const years = [1000, 1200, 1400, 1492, 1530, 1600, 1650, 1700, 1715, 1783, 1800, 1815, 1878, 1900, 1914, 1920, 1938, 1945, 1960, 1994];
+const years = [1000, 1200, 1400, 1492, 1530, 1600, 1650, 1700, 1715, 1783, 1800, 1815, 1878, 1880, 1900, 1914, 1920, 1930, 1938, 1945, 1960, 1994, 2000];
 const grouped = [1800, 1815, 1914, 1945, 1960];
 const names = new Map();
 const en = new Intl.DisplayNames("en", { type: "region", fallback: "none" });
